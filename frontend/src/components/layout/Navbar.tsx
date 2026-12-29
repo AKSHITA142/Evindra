@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { useAuth } from '../../auth/AuthContext'
 import { ButtonLink } from '../ui/ButtonLink'
 
-const quietLink = 'cursor-pointer text-[0.9375rem] text-muted transition-colors hover:text-fg'
+const quietLink = 'cursor-pointer text-sm text-muted transition-colors hover:text-fg'
 
 function AccountLinks() {
   const { user, logOut } = useAuth()
@@ -31,7 +31,7 @@ function AccountLinks() {
         Log in
       </Link>
       <ButtonLink to="/signup" size="sm">
-        Let's start
+        Get started
       </ButtonLink>
     </>
   )
@@ -55,7 +55,8 @@ export function Navbar() {
       }`}
     >
       <div className="page flex h-17 items-center gap-5 sm:gap-7">
-        <Link to="/" className="mr-auto text-xl font-semibold tracking-[-0.03em]">
+        <Link to="/" className="mr-auto flex items-center gap-2.5 text-lg font-semibold tracking-[-0.015em]">
+          <img src="/logo.png" alt="" width={32} height={32} />
           Evindra
         </Link>
         <Link to="/docs" className={`${quietLink} max-sm:hidden`}>
