@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Link } from 'react-router'
 import { DocsMenu } from '../components/docs/DocsMenu'
 import { docsSections } from '../components/docs/sections'
 import { Footer } from '../components/layout/Footer'
@@ -20,7 +21,10 @@ export function DocsPage() {
     <div className="bg-ink">
       <Navbar />
       <main className="page pt-12 pb-28 lg:pt-20 lg:pb-40">
-        <h1 className="metal-text text-[clamp(2.4rem,5vw,3.75rem)]">How Evindra works</h1>
+        <Link to="/" className="text-[0.9375rem] text-muted transition-colors hover:text-fg">
+          <span aria-hidden="true">← </span>Back to home
+        </Link>
+        <h1 className="metal-text mt-4 text-[clamp(2.4rem,5vw,3.75rem)]">How Evindra works</h1>
         <p className="mt-4 max-w-[34em] text-[1.1875rem] text-pretty text-muted">
           What to upload, what happens to your data, and how every choice is made.
         </p>
