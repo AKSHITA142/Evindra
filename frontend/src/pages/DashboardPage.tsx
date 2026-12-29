@@ -1,0 +1,71 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
+import { Navbar } from '../components/layout/Navbar'
+import { ButtonLink } from '../components/ui/ButtonLink'
+import type { ApiError } from '../lib/api'
+import { getJobs, jobPath, needsUser, plural, statusLabel, type Job } from '../lib/jobs'
+
+export function DashboardPage() {
+  const { user } = useAuth()
+  const [jobs, setJobs] = useState<Job[]>()
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    getJobs().then(setJobs, (failure: ApiError) => setError(failure.message))
+  }, [])
+
+  return (
+    <>
+      <Navbar />
+      <main className="page py-14 lg:py-20">
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <h1 className="metal-text text-[clamp(2.1rem,4vw,3.2rem)]">Hello, {user?.username}</h1>
+          {jobs && jobs.length > 0 && <ButtonLink to="/dashboard/jobs/new">Upload data</ButtonLink>}
+        </div>
+        <p role="alert" className="mt-8 text-problem empty:hidden">
+          {error}
+        </p>
+        {jobs?.length === 0 && (
+          <div className="panel mt-10 px-6 py-16 text-center">
+            <h2 className="text-xl font-medium">Start with your first dataset</h2>
+            <p className="mt-2 mb-7 text-muted">Upload a CSV and answer a few short questions.</p>
+            <ButtonLink to="/dashboard/jobs/new">Upload data</ButtonLink>
+          </div>
+        )}
+        {jobs && jobs.length > 0 && <JobList jobs={jobs} />}
+      </main>
+    </>
+  )
+}
+
+function JobList({ jobs }: { jobs: Job[] }) {
+  return (
+    <section className="mt-12">
+      <h2 className="text-xl font-medium">Your datasets</h2>
+      <ul className="mt-4 overflow-hidden rounded-xl border border-line bg-panel">
+        {jobs.map((job) => (
+          <li key={job.id} className="border-line not-last:border-b">
+            <Link
+              to={jobPath(job)}
+              className="grid items-center gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 sm:grid-cols-[1fr_auto_11rem]"
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{job.file_name}</span>
+                <span className="text-[0.9375rem] text-muted">
+                  {plural(job.row_count, 'row')}, {plural(job.columns.length, 'column')}
+                </span>
+              </span>
+              <time dateTime={job.created_at} className="text-[0.9375rem] text-muted">
+                {new Date(job.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+              </time>
+              <span className={`text-[0.9375rem] sm:text-right ${needsUser(job.status) ? 'text-problem' : 'text-soft'}`}>
+                {statusLabel(job.status)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

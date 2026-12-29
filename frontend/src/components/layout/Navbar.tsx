@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router'
+import { useAuth } from '../../auth/AuthContext'
+import { ButtonLink } from '../ui/ButtonLink'
+
+const quietLink = 'cursor-pointer text-[0.9375rem] text-muted transition-colors hover:text-fg'
+
+function AccountLinks() {
+  const { user, logOut } = useAuth()
+  const { pathname } = useLocation()
+
+  if (user) {
+    return (
+      <>
+        <button type="button" onClick={() => void logOut()} className={quietLink}>
+          Log out
+        </button>
+        {pathname !== '/dashboard' && (
+          <ButtonLink to="/dashboard" size="sm">
+            Dashboard
+          </ButtonLink>
+        )}
+      </>
+    )
+  }
+  // The login and signup forms already link to each other.
+  if (pathname === '/login' || pathname === '/signup') return null
+  return (
+    <>
+      <Link to="/login" className={quietLink}>
+        Log in
+      </Link>
+      <ButtonLink to="/signup" size="sm">
+        Let's start
+      </ButtonLink>
+    </>
+  )
+}
+
+export function Navbar() {
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+
+  return (
+    <nav
+      aria-label="Main"
+      className={`sticky top-0 z-20 border-b transition-colors duration-200 ${
+        scrolled ? 'border-line bg-ink/80 backdrop-blur-lg' : 'border-transparent'
+      }`}
+    >
+      <div className="page flex h-17 items-center gap-5 sm:gap-7">
+        <Link to="/" className="mr-auto text-xl font-semibold tracking-[-0.03em]">
+          Evindra
+        </Link>
+        <Link to="/docs" className={`${quietLink} max-sm:hidden`}>
+          Docs
+        </Link>
+        <AccountLinks />
+      </div>
+    </nav>
+  )
+}
