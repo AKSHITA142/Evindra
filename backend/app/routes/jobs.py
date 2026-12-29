@@ -1,0 +1,181 @@
+import hashlib
+from pathlib import PurePath
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.datastructures import UploadFile
+
+from .. import pipeline
+from ..config import settings
+from ..csv_file import BadCsv, inspect_csv, read_preview
+from ..database import get_db
+from ..models import Job, JobStatus, User, new_id
+from ..schemas import Intake, JobResponse, PreviewResponse
+from ..security import CurrentUser
+from ..storage import delete_files, upload_path
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+Db = Annotated[Session, Depends(get_db)]
+
+PREVIEW_ROWS = 6
+FORM_OVERHEAD = 10_000  # bytes that the upload form adds around the file
+
+
+def get_own_job(job_id: str, user: CurrentUser, db: Db) -> Job:
+    job = db.get(Job, job_id)
+    if job is None or job.owner_id != user.id:  # same answer, so other people's jobs stay hidden
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This dataset doesn't exist.")
+    return job
+
+
+OwnJob = Annotated[Job, Depends(get_own_job)]
+
+
+def invalid(field: str, message: str) -> HTTPException:
+    return HTTPException(
+        status.HTTP_422_UNPROCESSABLE_CONTENT, {"field": field, "message": message}
+    )
+
+
+UPLOAD_FORM = {
+    "type": "object",
+    "required": ["file"],
+    "properties": {"file": {"type": "string", "format": "binary"}},
+}
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    openapi_extra={"requestBody": {"content": {"multipart/form-data": {"schema": UPLOAD_FORM}}}},
+)
+async def upload(request: Request, user: CurrentUser, db: Db) -> JobResponse:
+    # The form is read here, not in the signature, so that nobody can send a file
+    # before their login and the file's size have been checked.
+    size = request.headers.get("content-length", "")
+    if not size.isdigit():
+        raise HTTPException(status.HTTP_411_LENGTH_REQUIRED, "The file size is missing.")
+    if int(size) > settings.max_upload_mb * 1024 * 1024 + FORM_OVERHEAD:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            f"This file is larger than {settings.max_upload_mb} MB, which is the limit.",
+        )
+    async with request.form(max_files=1, max_fields=1) as form:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise invalid("file", "Choose a CSV file.")
+        job = await run_in_threadpool(save_upload, file, user, db)
+    return JobResponse.model_validate(job)
+
+
+def save_upload(file: UploadFile, user: User, db: Session) -> Job:
+    name = PurePath((file.filename or "").replace("\\", "/")).name[-255:]
+    if not name.lower().endswith(".csv"):
+        raise invalid("file", "Choose a file that ends in .csv.")
+
+    job = Job(id=new_id(), owner_id=user.id, file_name=name)
+    path = upload_path(job)
+    path.parent.mkdir(parents=True)
+    try:
+        digest = hashlib.sha256()
+        with path.open("wb") as saved:
+            while chunk := file.file.read(1 << 20):
+                digest.update(chunk)
+                saved.write(chunk)
+        info = inspect_csv(path, settings.max_rows)
+
+        job.file_size = path.stat().st_size
+        job.file_hash = digest.hexdigest()
+        job.encoding = info.encoding
+        job.delimiter = info.delimiter
+        job.row_count = info.row_count
+        job.columns = info.columns
+        db.add(job)
+        db.commit()
+    except BadCsv as error:
+        delete_files(job)
+        raise invalid("file", str(error)) from None
+    except Exception:
+        delete_files(job)
+        raise
+    return job
+
+
+@router.get("")
+def list_jobs(user: CurrentUser, db: Db) -> list[JobResponse]:
+    jobs = db.scalars(select(Job).where(Job.owner_id == user.id).order_by(Job.created_at.desc()))
+    return [JobResponse.model_validate(job) for job in jobs]
+
+
+@router.get("/{job_id}")
+def get_job(job: OwnJob) -> JobResponse:
+    return JobResponse.model_validate(job)
+
+
+@router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_job(job: OwnJob, db: Db) -> None:
+    db.delete(job)
+    db.commit()
+    delete_files(job)
+
+
+@router.get("/{job_id}/preview")
+def preview(job: OwnJob) -> PreviewResponse:
+    rows = read_preview(upload_path(job), job.encoding, job.delimiter, PREVIEW_ROWS)
+    return PreviewResponse(columns=job.columns, rows=rows)
+
+
+@router.put("/{job_id}/intake")
+def save_intake(body: Intake, job: OwnJob, db: Db) -> JobResponse:
+    if job.status != JobStatus.CREATED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This dataset has already been started.")
+    job.intake = check_intake(body, job.columns).model_dump()
+    db.commit()
+    return JobResponse.model_validate(job)
+
+
+@router.post("/{job_id}/start")
+def start(job: OwnJob, db: Db) -> JobResponse:
+    if job.status != JobStatus.CREATED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This dataset has already been started.")
+    if job.intake is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Answer the questions first.")
+    job.status = JobStatus.SUBMITTED
+    db.commit()
+    pipeline.queue_job(job.id)
+    return JobResponse.model_validate(job)
+
+
+def check_intake(intake: Intake, columns: list[str]) -> Intake:
+    """Checks the answers against the file, and clears answers that don't apply."""
+    intake = intake.model_copy()
+    if intake.learning != "supervised":
+        intake.target = None
+        intake.problem_type = None
+    if intake.learning == "unsupervised" or intake.problem_type == "regression":
+        intake.worse_mistake = "none"
+    if intake.split_strategy != "time":
+        intake.time_column = None
+    if intake.split_strategy != "group":
+        intake.group_column = None
+
+    if intake.target is not None and intake.target not in columns:
+        raise invalid("target", "Choose a column from your file.")
+    if not set(intake.remove_columns) <= set(columns):
+        raise invalid("remove_columns", "Choose columns from your file.")
+    if intake.target in intake.remove_columns:
+        raise invalid("remove_columns", "You can't leave out the column you want to predict.")
+    if len(set(intake.remove_columns) | ({intake.target} - {None})) >= len(columns):
+        raise invalid("remove_columns", "Keep at least one column to learn from.")
+    if intake.split_strategy == "time" and intake.time_column not in columns:
+        raise invalid("time_column", "Choose the column that holds the date or time.")
+    if intake.split_strategy == "group" and intake.group_column not in columns:
+        raise invalid("group_column", "Choose the column that holds the group.")
+    if intake.split_strategy == "stratified" and (
+        intake.learning == "unsupervised" or intake.problem_type == "regression"
+    ):
+        raise invalid("split_strategy", "Balanced splitting only works for categories.")
+    return intake
