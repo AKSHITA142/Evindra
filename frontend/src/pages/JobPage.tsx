@@ -18,10 +18,10 @@ export function JobPage() {
     <>
       <Navbar />
       <main className="page max-w-[820px] py-12 lg:py-16">
-        <Link to="/dashboard" className="text-[0.9375rem] text-muted transition-colors hover:text-fg">
+        <Link to="/dashboard" className="text-sm text-muted transition-colors hover:text-fg">
           Back to dashboard
         </Link>
-        <h1 className="metal-text mt-3 text-[clamp(1.9rem,3.6vw,2.8rem)] break-words">{job.file_name}</h1>
+        <h1 className="mt-3 text-page break-words">{job.file_name}</h1>
         <p className="mt-2 text-muted">
           {plural(job.row_count, 'row')}, {plural(job.columns.length, 'column')}, {fileSize(job.file_size)}
         </p>
@@ -50,8 +50,15 @@ function StatusPanel({ job }: { job: Job }) {
 
   return (
     <section aria-live="polite" className="panel panel-lit mt-9 p-6 sm:p-8">
-      <h2 className="text-xl font-medium">{statusLabel(job.status)}</h2>
+      <h2 className="text-title">{statusLabel(job.status)}</h2>
       {text && <p className="mt-1.5 text-pretty text-soft">{text}</p>}
+      {waiting && (
+        <p className="mt-4">
+          <Link to="/sample-results" className="border-b border-muted text-fg transition-colors hover:border-fg">
+            See sample results
+          </Link>
+        </p>
+      )}
       {!waiting && !isFinished(job.status) && (
         <progress
           value={job.progress}
@@ -91,7 +98,7 @@ function Answers({ intake }: { intake: Intake }) {
   )
   return (
     <section className="mt-12">
-      <h2 className="text-xl font-medium">Your answers</h2>
+      <h2 className="text-title">Your answers</h2>
       <dl className="mt-4">
         {rows.map(([question, answer]) => (
           <div key={question} className="grid gap-x-6 border-line py-3 not-last:border-b sm:grid-cols-[12rem_1fr]">

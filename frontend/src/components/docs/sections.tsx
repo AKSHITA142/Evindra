@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { Note, P, SubHeading, Table, Terms } from './elements'
 import {
   BeforeAfter,
@@ -320,15 +321,22 @@ export const docsSections: DocsSection[] = [
     id: 'your-files',
     title: 'The files you get',
     content: (
-      <FileList
-        items={[
-          ['Training file', 'csv', 'train.csv. Use it to train your model.'],
-          ['Test file', 'csv', 'test.csv. Use it to check your model at the end. Don’t train on it.'],
-          ['Saved steps', 'joblib', 'pipeline.joblib. The exact preparation steps, for Python, to repeat on new data.'],
-          ['Column list', 'json', 'schema.json. Every column, its type and its order.'],
-          ['Report', 'report', 'Each decision, its reason, who made it, any warnings, and the model ranking.'],
-        ]}
-      />
+      <>
+        <FileList
+          items={[
+            ['Training file', 'csv', 'train.csv. Use it to train your model.'],
+            ['Test file', 'csv', 'test.csv. Use it to check your model at the end. Don’t train on it.'],
+            ['Saved steps', 'joblib', 'pipeline.joblib. The exact preparation steps, for Python, to repeat on new data.'],
+            ['Column list', 'json', 'schema.json. Every column, its type and its order.'],
+            ['Report', 'report', 'Each decision, its reason, who made it, any warnings, and the model ranking.'],
+          ]}
+        />
+        <P>
+          <Link to="/sample-results" className="border-b border-muted text-fg transition-colors hover:border-fg">
+            See sample results
+          </Link>
+        </P>
+      </>
     ),
   },
   {
