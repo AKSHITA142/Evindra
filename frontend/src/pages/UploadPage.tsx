@@ -49,15 +49,15 @@ export function UploadPage() {
     <>
       <Navbar />
       <main className="page max-w-[820px] py-12 lg:py-16">
-        <h1 className="metal-text text-[clamp(2.1rem,4vw,3.2rem)]">Upload your data</h1>
-        <p className="mt-3 text-[1.1875rem] text-pretty text-muted">
+        <h1 className="text-page">Upload your data</h1>
+        <p className="mt-3 text-lead text-pretty text-muted">
           It can be messy. Next, you'll answer a few short questions about it.
         </p>
 
         <div className="panel panel-lit mt-9 p-4 sm:p-6">
           {file ? (
             <div className="grid justify-items-center px-6 py-14 text-center sm:py-20">
-              <p className="max-w-full truncate text-xl font-medium">{file.name}</p>
+              <p className="max-w-full truncate text-title font-medium">{file.name}</p>
               <p className="mt-1 text-muted">{fileSize(file.size)}</p>
               <progress
                 value={percent}
@@ -65,7 +65,7 @@ export function UploadPage() {
                 aria-label="Upload progress"
                 className="mt-7 h-1.5 w-full max-w-sm appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-fg [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-fg"
               />
-              <p role="status" className="mt-3 text-[0.9375rem] text-soft">
+              <p role="status" className="mt-3 text-sm text-soft">
                 {percent < 100 ? 'Uploading…' : 'Checking your file…'}
               </p>
               <button type="button" onClick={cancel} className="mt-6 cursor-pointer text-muted transition-colors hover:text-fg">
@@ -87,7 +87,7 @@ export function UploadPage() {
           </p>
         </div>
 
-        <p className="mt-6 text-[0.9375rem] text-pretty text-muted">
+        <p className="mt-6 text-sm text-pretty text-muted">
           The first row should hold the column names.{' '}
           <Link to="/docs#prepare-your-file" className="border-b border-muted text-fg transition-colors hover:border-fg">
             How to prepare your file

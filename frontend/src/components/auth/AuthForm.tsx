@@ -90,7 +90,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <Navbar />
       <main className="page flex min-h-[calc(100svh-4.25rem)] items-center justify-center py-10">
         <div className="panel panel-lit w-full max-w-[430px] p-6 sm:p-9">
-          <h1 className="metal-text text-[2.125rem]">{text.title}</h1>
+          <h1 className="text-page">{text.title}</h1>
           <p className="mt-1.5 text-muted">{text.intro}</p>
 
           <form onSubmit={submit} noValidate className="mt-7 grid gap-5">
@@ -103,7 +103,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               hint={mode === 'signup' ? 'At least 8 characters' : undefined}
               {...bind('password')}
             />
-            <p role="alert" className="text-[0.9375rem] text-problem empty:-mt-5">
+            <p role="alert" className="text-sm text-problem empty:-mt-5">
               {errors.form}
             </p>
             <button type="submit" disabled={busy} className="silver-button w-full cursor-pointer py-3 disabled:cursor-wait disabled:opacity-70">
@@ -117,7 +117,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             </Link>
           </form>
 
-          <p className="mt-6 text-[0.9375rem] text-muted">
+          <p className="mt-6 text-sm text-muted">
             {text.switchText}{' '}
             <Link to={text.switchTo} className="border-b border-muted text-fg transition-colors hover:border-fg">
               {text.switchLabel}

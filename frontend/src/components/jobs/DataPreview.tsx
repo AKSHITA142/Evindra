@@ -16,7 +16,7 @@ export function DataPreview({ preview, target, removed }: Props) {
       tabIndex={0}
       className="overflow-x-auto rounded-xl border border-line bg-panel"
     >
-      <table className="w-full text-left text-[0.9375rem] whitespace-nowrap">
+      <table className="w-full text-left text-sm whitespace-nowrap">
         <thead>
           <tr>
             {preview.columns.map((column) => (

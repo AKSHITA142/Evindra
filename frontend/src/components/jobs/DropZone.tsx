@@ -37,9 +37,9 @@ export function DropZone({ hint, onFile }: Props) {
       <svg viewBox="0 0 48 48" aria-hidden="true" className="size-12 fill-none stroke-soft stroke-[1.75]">
         <path d="M24 31V11m0 0-8 8m8-8 8 8M9 30v6a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3v-6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className="mt-5 text-xl font-medium">Drop your CSV here</span>
+      <span className="mt-5 text-title font-medium">Drop your CSV here</span>
       <span className="silver-button mt-5 px-6 py-2.5">Choose a file</span>
-      <span className="mt-5 text-[0.9375rem] text-muted">{hint}</span>
+      <span className="mt-5 text-sm text-muted">{hint}</span>
     </label>
   )
 }

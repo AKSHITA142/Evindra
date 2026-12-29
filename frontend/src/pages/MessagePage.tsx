@@ -7,7 +7,7 @@ export function MessagePage({ title }: { title: string }) {
     <>
       <Navbar />
       <main className="page flex min-h-[70vh] flex-col items-start justify-center gap-8">
-        <h1 className="metal-text text-[clamp(2.4rem,5vw,4rem)]">{title}</h1>
+        <h1 className="text-page">{title}</h1>
         <ButtonLink to="/">Back to home</ButtonLink>
       </main>
     </>

@@ -144,7 +144,7 @@ export function AnswersForm({ job, preview }: Props) {
           <label htmlFor="description" className="font-medium">
             What is this data about? <span className="font-normal text-muted">Optional</span>
           </label>
-          <p id="description-hint" className="mt-0.5 text-[0.9375rem] text-pretty text-muted">
+          <p id="description-hint" className="mt-0.5 text-sm text-pretty text-muted">
             Say what each row is, what you need it for, and any units or oddities.
             {answers.use_ai && ' AI reads this, so leave out names and other personal details.'}
           </p>
@@ -170,7 +170,7 @@ export function AnswersForm({ job, preview }: Props) {
           <summary className="flex cursor-pointer list-none items-center justify-between gap-6 [&::-webkit-details-marker]:hidden">
             <span>
               <span className="block font-medium">More options</span>
-              <span className="text-[0.9375rem] text-muted">You can skip these. The defaults suit most data.</span>
+              <span className="text-sm text-muted">You can skip these. The defaults suit most data.</span>
             </span>
             <svg
               viewBox="0 0 20 20"

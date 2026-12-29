@@ -11,8 +11,8 @@ export function InOut({ input, steps, outputs }: { input: string; steps: string[
       </span>
       <Connector />
       <div className="panel panel-lit px-7 py-5 max-lg:text-center">
-        <p className="text-lg font-medium">Evindra</p>
-        <ul className="mt-1 text-[0.9688rem] text-soft">
+        <p className="text-title font-medium">Evindra</p>
+        <ul className="mt-1 text-body text-soft">
           {steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
@@ -21,7 +21,7 @@ export function InOut({ input, steps, outputs }: { input: string; steps: string[
       <Connector />
       <ul className="grid gap-2 max-lg:justify-items-center">
         {outputs.map((output) => (
-          <li key={output} className="rounded-lg border border-fixed/35 px-4 py-1.5 text-[0.9688rem] text-fixed">
+          <li key={output} className="rounded-lg border border-fixed/35 px-4 py-1.5 text-body text-fixed">
             {output}
           </li>
         ))}
@@ -65,10 +65,10 @@ export function Questions({ items }: { items: Question[] }) {
       {items.map(({ ask, why, answers }) => (
         <li key={ask} className="grid gap-x-12 gap-y-3 border-line py-6 not-last:border-b sm:grid-cols-[1fr_13rem]">
           <div>
-            <h3 className="font-medium">{ask}</h3>
+            <h3>{ask}</h3>
             <p className="mt-1 text-pretty text-soft">{why}</p>
           </div>
-          <ul aria-label="Possible answers" className="border-l-2 border-line pl-4 text-[0.9688rem] text-muted">
+          <ul aria-label="Possible answers" className="border-l-2 border-line pl-4 text-body text-muted">
             {answers.map((answer) => (
               <li key={answer}>{answer}</li>
             ))}
@@ -94,9 +94,9 @@ export function Timeline({ items }: { items: Step[] }) {
               change ? 'border-fg bg-fg shadow-[0_0_16px_rgb(222_228_240/0.6)]' : 'border-muted bg-ink'
             }`}
           />
-          <h3 className="font-medium">{title}</h3>
+          <h3>{title}</h3>
           <p className="mt-1 text-pretty text-soft">{body}</p>
-          {change && <p className="mt-1 text-[0.9688rem] text-fg">{change}</p>}
+          {change && <p className="mt-1 text-body text-fg">{change}</p>}
         </li>
       ))}
     </ol>
@@ -110,7 +110,7 @@ export function BeforeAfter({ items }: { items: Fix[] }) {
     <ul className="mt-6 grid gap-x-10 gap-y-7 sm:grid-cols-2">
       {items.map(({ problem, before, after }) => (
         <li key={problem}>
-          <h4 className="text-[0.9688rem] text-muted">{problem}</h4>
+          <h4 className="text-body text-muted">{problem}</h4>
           <p className="mt-2 rounded-t-lg bg-problem/12 px-4 py-2 text-problem">
             <span className="sr-only">Before: </span>
             {before}
@@ -127,7 +127,7 @@ export function BeforeAfter({ items }: { items: Fix[] }) {
 
 export function SplitBar() {
   return (
-    <div className="mt-6 grid grid-cols-[4fr_1fr] gap-1.5 text-[0.9688rem] max-sm:grid-cols-[3fr_2fr]">
+    <div className="mt-6 grid grid-cols-[4fr_1fr] gap-1.5 text-body max-sm:grid-cols-[3fr_2fr]">
       <p className="rounded-l-lg bg-linear-to-b from-white to-[#c6cad2] px-4 py-4 font-medium text-ink">Training, 80%</p>
       <p className="rounded-r-lg border border-dashed border-muted px-4 py-4">Test, 20%</p>
       <p className="text-soft">Everything is learned here</p>
@@ -211,7 +211,7 @@ export function Stops({ items }: { items: Stop[] }) {
           >
             {index + 1}
           </span>
-          <h3 className="mt-4 text-lg font-medium">{title}</h3>
+          <h3 className="mt-4 text-title">{title}</h3>
           <p className="mt-1 text-pretty text-soft">{see}</p>
           <p className="mt-3 text-pretty">{act}</p>
         </li>
@@ -233,8 +233,8 @@ export function FileList({ items }: { items: [name: string, type: string, use: R
             {type}
           </span>
           <div>
-            <h3 className="font-medium">{name}</h3>
-            <p className="mt-0.5 text-[0.9688rem] text-pretty text-soft">{use}</p>
+            <h3>{name}</h3>
+            <p className="mt-0.5 text-body text-pretty text-soft">{use}</p>
           </div>
         </li>
       ))}
@@ -249,7 +249,7 @@ export function TwoSides({ left, right }: { left: Side; right: Side }) {
     <div className="panel mt-6 grid sm:grid-cols-2">
       {[left, right].map(({ title, items }, index) => (
         <div key={title} className={`p-6 ${index ? 'border-line max-sm:border-t sm:border-l' : ''}`}>
-          <h3 className="font-medium">{title}</h3>
+          <h3>{title}</h3>
           <ul className="mt-3 grid gap-2 text-soft">
             {items.map((item) => (
               <li key={item}>{item}</li>
@@ -268,7 +268,7 @@ export function Glossary({ items }: { items: [word: string, meaning: string, exa
         <div key={word} className="break-inside-avoid pb-6">
           <dt className="font-medium">{word}</dt>
           <dd className="mt-0.5 text-pretty text-soft">{meaning}</dd>
-          <dd className="mt-0.5 text-[0.9688rem] text-pretty text-muted">Example: {example}</dd>
+          <dd className="mt-0.5 text-body text-pretty text-muted">Example: {example}</dd>
         </div>
       ))}
     </dl>

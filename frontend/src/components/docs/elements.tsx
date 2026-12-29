@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 /** Small building blocks shared by the docs sections. */
 
 export function SubHeading({ children }: { children: ReactNode }) {
-  return <h3 className="mt-10 text-xl font-medium tracking-[-0.015em]">{children}</h3>
+  return <h3 className="mt-10 text-title">{children}</h3>
 }
 
 export function P({ children }: { children: ReactNode }) {
@@ -20,7 +20,7 @@ export function Table({ head, rows }: TableProps) {
   const labelled = head.length > 2
   return (
     <div className="mt-6 overflow-hidden rounded-xl border border-line bg-panel">
-      <table className="w-full text-left text-[0.9688rem] max-sm:block">
+      <table className="w-full text-left text-body max-sm:block">
         <thead className="bg-raised max-sm:sr-only">
           <tr>
             {head.map((title) => (
@@ -76,7 +76,7 @@ export function Terms({ items }: { items: [term: string, meaning: ReactNode][] }
 
 export function Note({ children }: { children: ReactNode }) {
   return (
-    <p className="mt-6 rounded-[10px] border border-line bg-panel px-5 py-4 text-[0.9688rem] text-pretty text-soft">
+    <p className="mt-6 rounded-[10px] border border-line bg-panel px-5 py-4 text-body text-pretty text-soft">
       {children}
     </p>
   )

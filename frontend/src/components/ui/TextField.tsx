@@ -7,7 +7,7 @@ export function TextField({ label, hint, error, ...input }: Props) {
   const message = error ?? hint
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-[0.9375rem] font-medium">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
       </label>
       <input

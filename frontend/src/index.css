@@ -5,7 +5,7 @@
 
 /* Design tokens: the black and silver theme lives here. */
 @theme {
-  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
 
   --color-ink: #070708;
   --color-panel: #131416;
@@ -17,6 +17,15 @@
   --color-problem: #f4b65f;
   --color-fixed: #7ddba3;
 
+  /* The only text sizes in use, along with text-sm and text-xs. */
+  --text-display: clamp(1.875rem, 2.9vw, 2.5rem); /* landing page headline */
+  --text-headline: clamp(1.625rem, 2.4vw, 2.125rem); /* landing page sections */
+  --text-page: clamp(1.5rem, 2.2vw, 1.875rem); /* page titles */
+  --text-section: 1.25rem;
+  --text-title: 1.0625rem;
+  --text-lead: 1.0625rem; /* the line under a big title */
+  --text-body: 0.9375rem;
+
   --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -26,7 +35,13 @@
     background: var(--color-ink);
   }
   body {
-    @apply font-sans text-[1.0625rem] leading-relaxed text-fg antialiased;
+    @apply font-sans text-body leading-relaxed text-fg antialiased;
+  }
+  h1, h2, h3 {
+    @apply leading-snug font-semibold tracking-[-0.015em] text-balance;
+  }
+  h1 {
+    @apply leading-tight;
   }
   /* A soft silver light behind the whole page. */
   body::before {
@@ -38,6 +53,12 @@
     background:
       radial-gradient(62% 66% at 72% 46%, rgb(214 221 234 / 0.11), rgb(214 221 234 / 0.04) 55%, transparent 85%),
       radial-gradient(90% 60% at 40% 0%, rgb(214 221 234 / 0.05), transparent 80%);
+  }
+  /* iPhones zoom the page in when a field's text is smaller than 16px. */
+  @media (max-width: 40rem) {
+    input, select, textarea {
+      font-size: 1rem;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     html:has(article) {
@@ -63,12 +84,6 @@
 @layer components {
   .page {
     @apply mx-auto w-full max-w-[1240px] px-5 lg:px-8;
-  }
-
-  .metal-text {
-    @apply bg-clip-text pb-[0.12em] font-medium tracking-[-0.035em] text-balance text-transparent;
-    background-image: linear-gradient(180deg, #fff 25%, #a9adb6);
-    line-height: 1.05;
   }
 
   /* A dark panel whose edge catches the light. */

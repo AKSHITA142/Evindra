@@ -16,7 +16,7 @@ export function DocsMenu({ activeId }: Props) {
   ))
 
   return (
-    <nav aria-label="Docs sections" className="text-[0.9375rem]">
+    <nav aria-label="Docs sections" className="text-sm">
       <ul className="sticky top-28 max-lg:hidden">{links}</ul>
       <details className="rounded-[10px] border border-line px-4 py-3 lg:hidden">
         <summary className="cursor-pointer">On this page</summary>

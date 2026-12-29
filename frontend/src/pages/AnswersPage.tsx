@@ -23,8 +23,8 @@ export function AnswersPage() {
     <>
       <Navbar />
       <main className="page max-w-[940px] py-12 lg:py-16">
-        <h1 className="metal-text text-[clamp(2.1rem,4vw,3.2rem)]">Tell us about your data</h1>
-        <p className="mt-3 text-[1.0625rem] break-words text-muted">
+        <h1 className="text-page">Tell us about your data</h1>
+        <p className="mt-3 text-body break-words text-muted">
           {job.file_name}, {plural(job.row_count, 'row')}, {plural(job.columns.length, 'column')}
         </p>
         <AnswersForm job={job} preview={preview} />

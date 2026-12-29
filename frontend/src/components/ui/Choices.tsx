@@ -18,7 +18,7 @@ export function Choices<T extends string | boolean | null>({ label, hint, error,
   return (
     <fieldset>
       <legend className="font-medium">{label}</legend>
-      {hint && <p className="mt-0.5 text-[0.9375rem] text-muted">{hint}</p>}
+      {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
       <div className={`mt-3 ${detailed ? 'grid gap-2.5 sm:grid-cols-3' : 'flex flex-wrap gap-2.5'}`}>
         {options.map((option) => (
           <label
@@ -33,7 +33,7 @@ export function Choices<T extends string | boolean | null>({ label, hint, error,
               className="sr-only"
             />
             <span className="font-medium">{option.label}</span>
-            {option.detail && <span className="mt-0.5 block text-[0.9375rem] text-pretty text-muted">{option.detail}</span>}
+            {option.detail && <span className="mt-0.5 block text-sm text-pretty text-muted">{option.detail}</span>}
           </label>
         ))}
       </div>
