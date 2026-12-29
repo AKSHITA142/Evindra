@@ -17,7 +17,7 @@ export function DatasetPanel({ stage }: { stage: Stage }) {
   const idDropped = stage >= STAGE.ready ? 'line-through opacity-40' : ''
 
   return (
-    <div className="panel panel-lit relative overflow-hidden text-xs leading-[1.4] lg:text-[0.9375rem]">
+    <div className="panel panel-lit relative overflow-hidden text-xs leading-[1.4] lg:text-sm">
       <span key={`glint-${stage}`} className="glint" />
 
       <div className="flex justify-between gap-4 border-b border-line px-3.5 py-2.5 lg:px-5 lg:py-3.5">

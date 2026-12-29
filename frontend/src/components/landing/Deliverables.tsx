@@ -6,8 +6,8 @@ type TileProps = { title: string; body: string; wide?: boolean; children?: React
 function Tile({ title, body, wide, children }: TileProps) {
   return (
     <div className={`panel flex flex-col p-6 lg:p-7 ${wide ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
-      <h3 className="text-lg font-medium tracking-[-0.01em]">{title}</h3>
-      <p className="mt-1 text-[0.9688rem] text-muted">{body}</p>
+      <h3 className="text-title">{title}</h3>
+      <p className="mt-1 text-body text-muted">{body}</p>
       {children}
     </div>
   )
@@ -33,7 +33,7 @@ function SplitFiles() {
 
 function ModelRanking() {
   return (
-    <div className="mt-6 text-[0.9063rem]">
+    <div className="mt-6 text-sm">
       {[...exampleRanking, exampleBaseline].map(({ model, score }, index) => {
         const isBaseline = model === exampleBaseline.model
         const bar =
@@ -60,7 +60,7 @@ function ModelRanking() {
 export function Deliverables() {
   return (
     <section className="page pt-24 lg:pt-36">
-      <h2 className="metal-text text-[clamp(2.1rem,4vw,3.4rem)]">What you walk away with</h2>
+      <h2 className="text-headline">What you receive</h2>
       <div className="mt-10 grid gap-3.5 lg:mt-14 lg:grid-cols-6">
         <Tile wide title="Train and test files" body="Clean, split and ready for the kind of model you plan to use.">
           <SplitFiles />

@@ -38,7 +38,7 @@ export function DataStory() {
             key={title}
             className="flex min-h-[64vh] flex-col justify-end pb-9 lg:min-h-[82vh] lg:justify-center lg:pb-0 lg:last:min-h-[calc(100vh-4.25rem)]"
           >
-            <h2 className="metal-text text-[clamp(1.9rem,3vw,2.6rem)]">{title}</h2>
+            <h2 className="text-headline">{title}</h2>
             <p className="mt-3.5 max-w-[27em] text-pretty text-muted">{body}</p>
           </section>
         ))}
