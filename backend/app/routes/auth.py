@@ -5,6 +5,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import pipeline
 from ..database import get_db
 from ..models import Job, LoginSession, User
 from ..schemas import DeleteAccountRequest, LoginRequest, RegisterRequest, UserResponse
@@ -74,10 +75,13 @@ def delete_account(
     if not check_password(db, f"account:{user.id}", body.password, user):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This password is incorrect.")
     user_id = user.id
+    job_ids = db.scalars(select(Job.id).where(Job.owner_id == user_id)).all()
     # SQLite doesn't remove these by itself.
     db.execute(delete(Job).where(Job.owner_id == user_id))
     db.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
     db.execute(delete(User).where(User.id == user_id))
     db.commit()
+    for job_id in job_ids:
+        pipeline.stop(job_id)
     delete_user_files(user_id)
     end_session(db, None, response)

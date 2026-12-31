@@ -15,6 +15,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     update_tables()
     pipeline.queue_waiting_jobs()
     yield
+    pipeline.shut_down()
 
 
 app = FastAPI(title="Evindra API", lifespan=lifespan)

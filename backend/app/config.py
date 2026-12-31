@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = 200
     max_rows: int = 200_000
 
-    # Where the data pipeline is, as "package.module:function". See app/pipeline.py.
-    pipeline: str = ""
+    # False lets new datasets wait instead of preparing them. See app/pipeline.py.
+    pipeline_enabled: bool = True
 
     # The local test login made by seed.py. Empty means there is none.
     test_username: str = ""

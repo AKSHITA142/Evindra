@@ -15,7 +15,13 @@ def upload_path(job: Job) -> Path:
     return job_dir(job) / "raw.csv"
 
 
+def work_dir(job: Job) -> Path:
+    """The pipeline's own files between two questions."""
+    return job_dir(job) / "work"
+
+
 def output_dir(job: Job) -> Path:
+    """The files that the user can download."""
     return job_dir(job) / "output"
 
 

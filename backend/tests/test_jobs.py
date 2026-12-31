@@ -2,9 +2,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session, sessionmaker
 
-from app import pipeline
 from app.config import settings
 from app.main import app
 
@@ -15,7 +13,7 @@ ANSWERS = {"learning": "supervised", "target": "repaid", "problem_type": "classi
 @pytest.fixture(autouse=True)
 def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(settings, "storage_dir", tmp_path)
-    monkeypatch.setattr(settings, "pipeline", "")
+    monkeypatch.setattr(settings, "pipeline_enabled", False)
     return tmp_path
 
 
@@ -62,7 +60,10 @@ def test_preview_returns_the_first_rows(user: TestClient):
         ("", "loans.csv", "empty"),
         ("a,b\n", "loans.csv", "no rows"),
         ("a,b\n1,2\n1,2,3\n", "loans.csv", "Data row 2 has 3 values"),
-        ("a\n" + "1\n" * 6, "loans.csv", "more than 5 rows"),
+        ("a,b\n" + "1,2\n" * 6, "loans.csv", "more than 5 rows"),
+        ("a,b\n1,2\n1\n", "loans.csv", "Data row 2 has 1 values"),
+        ("a\n1\n2\n", "loans.csv", "only one column"),
+        ("a,b\n1,2\n", "loans.csv", "only one row"),
     ],
 )
 def test_bad_files_are_refused_and_not_kept(
@@ -84,10 +85,10 @@ def test_too_large_a_file_is_refused(user: TestClient, monkeypatch: pytest.Monke
 @pytest.mark.parametrize(
     ("content", "columns"),
     [
-        ("name;city\nZoë;Pune\n".encode("cp1252"), ["name", "city"]),
-        ("name\tcity\nZoë\tPune\n".encode("utf-16"), ["name", "city"]),
-        ("\ufeffname|city\nZoë|Pune\n".encode(), ["name", "city"]),
-        (b",a,a\n0,1,2\n", ["Unnamed: 0", "a", "a.1"]),
+        ("name;city\nZoë;Pune\nAda;Surat\n".encode("cp1252"), ["name", "city"]),
+        ("name\tcity\nZoë\tPune\nAda\tSurat\n".encode("utf-16"), ["name", "city"]),
+        ("\ufeffname|city\nZoë|Pune\nAda|Surat\n".encode(), ["name", "city"]),
+        (b",a,a \n0,1,2\n1,2,3\n", ["Unnamed: 0", "a", "a.1"]),
     ],
 )
 def test_other_encodings_and_separators(user: TestClient, content: bytes, columns: list[str]):
@@ -149,7 +150,7 @@ def test_answers_that_do_not_apply_are_cleared(user: TestClient):
     assert intake["worse_mistake"] == "none"
 
 
-def test_job_waits_until_a_pipeline_is_connected(user: TestClient):
+def test_job_waits_while_the_pipeline_is_off(user: TestClient):
     url = f"/api/jobs/{upload(user).json()['id']}"
     assert user.post(f"{url}/start").status_code == 409  # no answers yet
     user.put(f"{url}/intake", json=ANSWERS)
@@ -157,32 +158,3 @@ def test_job_waits_until_a_pipeline_is_connected(user: TestClient):
     assert user.post(f"{url}/start").status_code == 409
     assert user.put(f"{url}/intake", json=ANSWERS).status_code == 409
     assert user.get("/api/config").json()["pipeline_connected"] is False
-
-
-# Stand-ins for the real pipeline, loaded by name as the real one will be.
-def fake_pipeline(job: pipeline.PipelineJob, update: pipeline.Update) -> None:
-    assert job.intake.target == "repaid"
-    update("cleaning", progress=30, message="Cleaning")
-    (job.output_dir / "train.csv").write_text(job.csv_path.read_text(encoding=job.encoding))
-
-
-def broken_pipeline(job: pipeline.PipelineJob, update: pipeline.Update) -> None:
-    raise ValueError("private detail")
-
-
-@pytest.mark.parametrize(("name", "end"), [("fake_pipeline", "done"), ("broken_pipeline", "failed")])
-def test_connected_pipeline_runs_the_job(
-    user: TestClient, db: Session, storage: Path, monkeypatch: pytest.MonkeyPatch, name: str, end: str
-):
-    monkeypatch.setattr(settings, "pipeline", f"{__name__}:{name}")
-    monkeypatch.setattr(pipeline, "SessionLocal", sessionmaker(db.get_bind()))
-    monkeypatch.setattr(pipeline.worker, "submit", lambda run, job_id: run(job_id))
-
-    url = f"/api/jobs/{upload(user).json()['id']}"
-    user.put(f"{url}/intake", json=ANSWERS)
-    user.post(f"{url}/start")
-    db.expire_all()
-    job = user.get(url).json()
-    assert job["status"] == end
-    assert "private detail" not in (job["message"] or "")
-    assert len(files_in(storage)) == (2 if end == "done" else 1)
