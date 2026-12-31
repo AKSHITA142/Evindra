@@ -344,8 +344,11 @@ def read_result(arena, top, metric, test, base_test, notes):
     if beats and equal:
         lines.append(f"{', '.join(equal)} {'is' if len(equal) == 1 else 'are'} practically as good. The difference is within normal variation.")
     gain, learned = float(signed(metric, train) - signed(metric, cv)), float(signed(metric, train) - signed(metric, base))
-    if arena.task != "clustering" and learned > 0 and gain > 0.5 * learned and gain > 2 * spread(first, metric):
+    gap = gain / learned if learned > 0 and gain > 2 * spread(first, metric) else 0  # How much of what it learned works only on seen rows.
+    if arena.task != "clustering" and gap > 0.5:
         lines.append(f"Overfitting: it scores {figure(train)} on rows it has seen and {figure(cv)} on new rows. More rows or a simpler model may help.")
+    elif arena.task != "clustering" and gap > 0.25:
+        lines.append(f"Some overfitting: it scores {figure(train)} on rows it has seen and {figure(cv)} on new rows. Trust the score on new rows.")
     elif arena.task != "clustering" and beats:
         lines.append(f"No strong overfitting: {figure(train)} on seen rows, {figure(cv)} on new rows.")
     value = test[0].get(metric)
