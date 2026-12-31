@@ -145,6 +145,7 @@ def plain(text, columns=()):
     text = text.replace("nonnumeric or infinite labels. Correct these or choose another task.", "values in this column are not numbers. Choose another column, or predict a category.")
     text = re.sub(r"Provide all distinct ordered levels of (.+)\.", r"Put every value of \1 in order.", text)
     text = text.replace("Chosen by the user.", "You chose this.").replace("Keep more columns in step 1 or in the lists above.", "Keep more columns.")
+    text = text.replace("The target must have at least two distinct values.", "This column has the same value in every row, so there is nothing to predict. Choose another column.")
     names = {k: v for k, v in METRIC_NAMES.items() if k not in columns and k not in ("accuracy", "recall", "precision", "silhouette")}
     return re.sub(rf"(?<![\w.])({'|'.join(names)})(?!\w)", lambda m: names[m.group()], text) if names else text
 
