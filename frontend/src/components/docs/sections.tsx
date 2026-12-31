@@ -327,14 +327,18 @@ export const docsSections: DocsSection[] = [
       <>
         <FileList
           items={[
-            ['Training file', 'csv', 'train_tree.csv for tree-based models, or train_linear.csv for linear ones. Use it to train your model.'],
-            ['Test file', 'csv', 'test_tree.csv or test_linear.csv. Use it to check your model at the end. Don’t train on it.'],
+            ['Training file', 'csv', 'final_train.csv. Use it to train a model. Evindra makes it for the best model it found.'],
+            ['Test file', 'csv', 'final_test.csv. Use it to check your model at the end. Don’t train on it.'],
             ['Saved steps', 'joblib', 'pipeline.joblib. The exact preparation steps, for Python, to repeat on new data.'],
             ['Trained model', 'joblib', 'model.joblib. The recommended model, already trained and ready to use in Python.'],
             ['Column list', 'json', 'schema.json. Every column, its type and its order.'],
             ['Report', 'report', 'Each decision, its reason, who made it, any warnings, and the model ranking.'],
           ]}
         />
+        <P>
+          The download also has a folder called other files. It holds the same rows prepared for other types of model, and
+          the technical details. Most people don't need it.
+        </P>
         <P>
           <Link to="/sample-results" className="border-b border-muted text-fg transition-colors hover:border-fg">
             See sample results

@@ -15,18 +15,15 @@ function Tile({ title, body, wide, children }: TileProps) {
 
 function SplitFiles() {
   return (
-    <div className="mt-7 grid flex-1 auto-rows-fr gap-1.5 text-sm">
-      {['For linear models', 'For tree models'].map((label) => (
-        <div key={label} className="grid grid-cols-[3fr_1fr] gap-1.5">
-          <div className="flex min-h-18 flex-col justify-end rounded-[7px] bg-raised px-4 py-3">
-            train.csv
-            <span className="text-muted">{label}</span>
-          </div>
-          <div className="flex flex-col justify-end rounded-[7px] border border-line px-3 py-3 text-muted">
-            test.csv
-          </div>
-        </div>
-      ))}
+    <div className="mt-7 grid flex-1 grid-cols-[3fr_2fr] gap-1.5 text-sm">
+      <div className="flex min-h-28 flex-col justify-end rounded-[7px] bg-raised px-4 py-3">
+        final_train.csv
+        <span className="text-muted">To train a model</span>
+      </div>
+      <div className="flex flex-col justify-end rounded-[7px] border border-line px-4 py-3">
+        final_test.csv
+        <span className="text-muted">To check it at the end</span>
+      </div>
     </div>
   )
 }
@@ -62,7 +59,7 @@ export function Deliverables() {
     <section className="page pt-24 lg:pt-36">
       <h2 className="text-headline">What you receive</h2>
       <div className="mt-10 grid gap-3.5 sm:grid-cols-2 lg:mt-14 lg:grid-cols-4">
-        <Tile wide title="Train and test files" body="Clean, split and ready for the kind of model you plan to use.">
+        <Tile wide title="Train and test files" body="Clean, split and ready for the best model for your data.">
           <SplitFiles />
         </Tile>
         <Tile wide title="Your five best models" body="Ranked for your data and compared with a simple guess. Example scores.">
