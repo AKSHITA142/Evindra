@@ -5,6 +5,7 @@ import type { ApiError } from '../../lib/api'
 import { saveIntake, startJob, type Intake, type Job, type Preview } from '../../lib/jobs'
 import { Choices } from '../ui/Choices'
 import { SelectField } from '../ui/SelectField'
+import { TestSize } from '../ui/TestSize'
 import { ColumnPicker } from './ColumnPicker'
 import { DataPreview } from './DataPreview'
 
@@ -232,27 +233,7 @@ export function AnswersForm({ job, preview }: Props) {
                 {columnOptions}
               </SelectField>
             )}
-            <div>
-              <label htmlFor="test-size" className="font-medium">
-                How much goes to the test set?
-              </label>
-              <div className="mt-3 flex max-w-md items-center gap-5">
-                <input
-                  id="test-size"
-                  type="range"
-                  min={5}
-                  max={50}
-                  step={5}
-                  value={Math.round(answers.test_size * 100)}
-                  aria-valuetext={`${Math.round(answers.test_size * 100)} percent`}
-                  onChange={(event) => change({ test_size: Number(event.target.value) / 100 })}
-                  className="grow cursor-pointer accent-white"
-                />
-                <output htmlFor="test-size" className="w-12 text-right">
-                  {Math.round(answers.test_size * 100)}%
-                </output>
-              </div>
-            </div>
+            <TestSize value={answers.test_size} onChange={(test_size) => change({ test_size })} />
             <Choices
               label="Which kind of model will you use?"
               value={answers.model_family}
