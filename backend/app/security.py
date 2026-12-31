@@ -9,8 +9,8 @@ from typing import Annotated
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import Cookie, Depends, HTTPException, Response, status
-from sqlalchemy import delete, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import case, delete, or_, select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -44,48 +44,44 @@ def check_password(db: Session, key: str, password: str, user: User | None) -> b
     """Like password_matches, but refuses to check after too many wrong passwords for the same key.
 
     An unknown email is counted too, so the limit doesn't reveal which emails have an account.
+    After a correct password, the caller must commit: that is what clears the count.
     """
     key_hash = hash_token(key)
-    count_attempt(db, key_hash)  # before the check, so many requests at once can't get past the limit
+    now = datetime.now(UTC)
+    old = now - timedelta(minutes=settings.password_lock_minutes)
+    count_attempt(db, key_hash, now, old)  # first, so many requests at once can't pass the limit
     if not password_matches(password, user):
         return False
-    db.execute(delete(PasswordAttempts).where(PasswordAttempts.key_hash == key_hash))
-    db.commit()
+    db.execute(
+        delete(PasswordAttempts).where(
+            or_(PasswordAttempts.key_hash == key_hash, PasswordAttempts.last_at <= old)
+        )
+    )
     return True
 
 
-def count_attempt(db: Session, key_hash: str) -> None:
-    now = datetime.now(UTC)
-    lock = timedelta(minutes=settings.password_lock_minutes)
-    db.execute(delete(PasswordAttempts).where(PasswordAttempts.last_at <= now - lock))
-    db.commit()
-
+def count_attempt(db: Session, key_hash: str, now: datetime, old: datetime) -> None:
     # One statement counts and checks the limit, so two requests can't both take the last attempt.
-    add_one = (
-        update(PasswordAttempts)
-        .where(
-            PasswordAttempts.key_hash == key_hash,
-            PasswordAttempts.count < settings.password_attempts,
+    insert = postgresql.insert if db.get_bind().dialect.name == "postgresql" else sqlite.insert
+    is_old = PasswordAttempts.last_at <= old
+    counted = db.scalar(
+        insert(PasswordAttempts)
+        .values(key_hash=key_hash, count=1, last_at=now)
+        .on_conflict_do_update(
+            index_elements=[PasswordAttempts.key_hash],
+            set_={"count": case((is_old, 1), else_=PasswordAttempts.count + 1), "last_at": now},
+            where=or_(is_old, PasswordAttempts.count < settings.password_attempts),
         )
-        .values(count=PasswordAttempts.count + 1, last_at=now)
-        .execution_options(synchronize_session=False)
+        .returning(PasswordAttempts.count)
     )
-    counted = db.execute(add_one).rowcount == 1
     db.commit()
-    if counted:
-        return
-    try:
-        db.add(PasswordAttempts(key_hash=key_hash, count=1, last_at=now))
-        db.commit()
-        return
-    except IntegrityError:  # the row exists: the limit is reached, or another request just made it
-        db.rollback()
-    if db.execute(add_one).rowcount == 1:
-        db.commit()
+    if counted is not None:
         return
 
-    attempts = db.get(PasswordAttempts, key_hash, populate_existing=True)
-    left = with_time_zone(attempts.last_at) + lock - now if attempts else lock
+    last_at = db.scalar(
+        select(PasswordAttempts.last_at).where(PasswordAttempts.key_hash == key_hash)
+    )
+    left = with_time_zone(last_at) - old if last_at else timedelta()
     minutes = max(1, math.ceil(left.total_seconds() / 60))
     raise HTTPException(
         status.HTTP_429_TOO_MANY_REQUESTS,
