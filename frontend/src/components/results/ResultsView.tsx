@@ -2,6 +2,7 @@ import { needsReview, type Change, type Results, type Review } from '../../lib/r
 import { Decisions } from './Decisions'
 import { ModelRanking } from './ModelRanking'
 import { ImproveFurther } from './ImproveFurther'
+import { FileGuide } from './FileGuide'
 import { GroupSizes } from './GroupSizes'
 import { ResultFiles } from './ResultFiles'
 import { ReviewPanel } from './ReviewPanel'
@@ -39,6 +40,7 @@ export function ResultsView({ results, review, fileUrl }: { results: Results; re
           </dl>
         </div>
         <div className="grid gap-14">
+          <FileGuide results={results} />
           <Notes title="Good to know" notes={warnings} />
           <Notes title="Where it goes wrong" notes={errors} />
           {results.improve && <ImproveFurther improve={results.improve} />}

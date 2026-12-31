@@ -12,6 +12,11 @@ export function ResultFiles({ files, bestKind, bestModel, fileUrl, note }: Props
     <section aria-label="Your files" className="panel p-6">
       <h2 className="text-title">Your files</h2>
       {final.length > 0 && (
+        <a href="#file-guide" className="text-sm text-muted underline underline-offset-4 transition-colors hover:text-fg">
+          What is each file for?
+        </a>
+      )}
+      {final.length > 0 && (
         <div className="mt-4 rounded-xl border border-fixed/50 px-4 pt-4 pb-1">
           <h3 className="font-medium text-fixed">Use these two files</h3>
           <p className="mt-0.5 text-sm text-pretty text-soft">
