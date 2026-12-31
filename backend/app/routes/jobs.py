@@ -2,7 +2,7 @@ import hashlib
 from pathlib import PurePath
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
@@ -208,6 +208,12 @@ def get_results(job: OwnJob) -> dict:
     if job.status != JobStatus.DONE or results is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "The results are not ready yet.")
     return results
+
+
+@router.get("/{job_id}/logs")
+def get_logs(job: OwnJob, after: Annotated[int, Query(ge=0)] = 0) -> list[dict]:
+    """The live log. With `after`, only the lines that come after that many lines."""
+    return pipeline.read_lines(work_dir(job) / "log.jsonl", after)
 
 
 @router.get("/{job_id}/files/{name}")

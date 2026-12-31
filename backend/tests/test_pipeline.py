@@ -124,6 +124,16 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
     report = dataset.client.get(f"{dataset.url}/files/report.html").text
     assert "Want to improve it further?" in report
 
+    logs = dataset.client.get(f"{dataset.url}/logs").json()
+    titles = [line["title"] for line in logs]
+    story = ["Reading your file", "You approved the goal", "You approved the plan", "loan_id: Leave this column out",
+             "Final check finished", "You changed city", "You undid the last changes", "You confirmed the results", "Your files are ready"]
+    places = [titles.index(title) for title in story]
+    assert places == sorted(places)
+    assert titles.count("loan_id: Leave this column out") == 1
+    assert "ai" not in {line["by"] for line in logs}
+    assert dataset.client.get(f"{dataset.url}/logs?after={len(logs) - 2}").json() == logs[-2:]
+
     improve = done["improve"]
     assert improve["model"] == done["ranking"]["models"][0]["name"]
     assert improve["settings"] and all(setting["next"] for setting in improve["settings"])
@@ -131,7 +141,7 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
     assert dataset.client.get(f"{dataset.url}/files/raw.csv").status_code == 404
 
     other = sign_up(TestClient(app), "ravi")
-    for path in ("results", "question", "files/train.csv"):
+    for path in ("results", "question", "logs", "files/train.csv"):
         assert other.get(f"{dataset.url}/{path}").status_code == 404
     assert other.post(f"{dataset.url}/retry").status_code == 404
     body = {"question_id": "x", "answer": {}}

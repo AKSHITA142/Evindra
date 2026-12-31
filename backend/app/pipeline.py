@@ -106,6 +106,14 @@ def read_file(path: Path) -> Any:
         return None
 
 
+def read_lines(path: Path, after: int) -> list[Any]:
+    try:
+        lines = path.read_text(encoding="utf-8").split("\n")
+    except FileNotFoundError:
+        return []
+    return [json.loads(line) for line in lines[after:-1]]  # the last one may still be being written
+
+
 def change(job_id: str, **values: Any) -> bool:
     """False when the job was deleted."""
     with SessionLocal() as db:
