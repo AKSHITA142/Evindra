@@ -32,6 +32,16 @@ export type Job = {
   message: string | null
 }
 
+/** One thing that happened. Mirrors Log.write in backend/pipeline/live.py. */
+export type LogLine = {
+  time: string
+  by: 'step' | 'ai' | 'rule' | 'default' | 'user' | 'models'
+  title: string
+  text: string
+  /** How sure the AI is, from 0 to 1. */
+  sure?: number
+}
+
 export type Preview = { columns: string[]; rows: string[][] }
 export type Config = { max_upload_mb: number; max_rows: number; pipeline_connected: boolean }
 
@@ -78,6 +88,8 @@ export const getQuestion = (id: string) => api<Question>('GET', `/jobs/${id}/que
 export const answerQuestion = (id: string, question_id: string, answer: object) =>
   remember(api('POST', `/jobs/${id}/answer`, { question_id, answer }))
 export const getResults = (id: string) => api<Reviewed>('GET', `/jobs/${id}/results`)
+/** The lines that come after the first `after` lines. */
+export const getLogs = (id: string, after: number) => api<LogLine[]>('GET', `/jobs/${id}/logs?after=${after}`)
 export const fileUrl = (id: string, name: string) => `/api/jobs/${id}/files/${name}`
 export const uploadJob = (file: File, onProgress: (percent: number) => void, signal: AbortSignal) =>
   remember(uploadFile('/jobs', file, onProgress, signal))
@@ -108,6 +120,7 @@ const statusLabels: Record<string, string> = {
 
 export const statusLabel = (status: string) => statusLabels[status] ?? status
 export const isFinished = (status: string) => ['done', 'failed', 'cancelled'].includes(status)
+export const isWorking = (status: string) => !isFinished(status) && !needsUser(status)
 export const needsUser = (status: string) => ['created', 'awaiting_input', 'failed'].includes(status)
 
 /** Where a job opens: at the questions until they are answered. */

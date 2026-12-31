@@ -6,6 +6,7 @@ import { AccountPage } from './pages/AccountPage'
 import { AnswersPage } from './pages/AnswersPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DocsPage } from './pages/DocsPage'
+import { JobLogsPage } from './pages/JobLogsPage'
 import { JobPage } from './pages/JobPage'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/dashboard/account" element={<AccountPage />} />
           <Route path="/dashboard/jobs/new" element={<UploadPage />} />
           <Route path="/dashboard/jobs/:jobId" element={<JobPage />} />
+          <Route path="/dashboard/jobs/:jobId/logs" element={<JobLogsPage />} />
           <Route path="/dashboard/jobs/:jobId/intake" element={<AnswersPage />} />
         </Route>
         <Route path="*" element={<MessagePage title="This page doesn't exist" />} />
