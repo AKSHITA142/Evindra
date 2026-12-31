@@ -49,7 +49,7 @@ export function Decisions({ decisions, review }: Props) {
 
       <div className="mt-5 overflow-hidden rounded-xl border border-line bg-panel">
         {shown.map((decision) => {
-          const { id, column, chosen, reason, options } = decision
+          const { id, column, chosen, reason, value, options } = decision
           const current = changes[id] ?? chosen
           return (
             <details key={id} className="group border-line not-last:border-b">
@@ -57,6 +57,7 @@ export function Decisions({ decisions, review }: Props) {
                 <span className="min-w-0">
                   <span className="block text-sm break-words text-muted">{column}</span>
                   <span className="block font-medium text-pretty">{optionLabel(decision, current)}</span>
+                  {value && current === chosen && <span className="mt-0.5 block text-sm text-pretty break-words text-soft">{value}</span>}
                 </span>
                 <span
                   className={`text-sm max-sm:order-last ${

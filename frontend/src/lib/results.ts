@@ -64,6 +64,8 @@ export type Decision = {
   /** The value of one of the options. */
   chosen: string
   reason: string
+  /** Exactly what was used, such as the value that fills the blanks. */
+  value?: string
   /** Default is a safe choice for an unclear case that AI didn't settle. */
   decided_by: 'rule' | 'llm' | 'default' | 'user'
   /** How sure AI is, from 0 to 1. */
