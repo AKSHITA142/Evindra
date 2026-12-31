@@ -37,13 +37,9 @@ export const docsSections: DocsSection[] = [
           outputs={['Training file', 'Test file', 'Saved steps', 'Trained model', 'Model ranking', 'Report']}
         />
         <P>
-          It works on two kinds of problem: predicting a category, such as whether a loan will be repaid, and
-          predicting a number, such as the price of a house.
+          It works on three kinds of problem: predicting a category, such as whether a loan will be repaid, predicting
+          a number, such as the price of a house, and finding groups, such as similar customers.
         </P>
-        <Note>
-          Evindra is still being built. You can upload a file and answer the questions today. Preparing the data comes
-          next. This page describes how the first version will work.
-        </Note>
       </>
     ),
   },
@@ -196,7 +192,7 @@ export const docsSections: DocsSection[] = [
             {
               upTo: 100,
               label: 'Over 60%',
-              action: 'Keep only the “was missing” mark, or suggest dropping the column.',
+              action: 'Remove the column before the split. The plan tells you which ones.',
             },
           ]}
         />
@@ -226,8 +222,9 @@ export const docsSections: DocsSection[] = [
         <SubHeading>Extreme values</SubHeading>
         <PullBack />
         <P>
-          Values far outside the normal range are pulled back to a limit learned from the training set. If a value may
-          be real, such as a very high income, AI decides whether to keep it and marks the choice for your review.
+          Values far outside the normal range can be pulled back to a limit learned from the training set, or a long tail
+          is made shorter. This is only done for linear models, because tree models don’t need it. If a value may be real,
+          such as a very high income, AI decides whether to keep it and marks the choice for your review.
         </P>
 
         <SubHeading>Columns that don't help</SubHeading>
@@ -303,12 +300,12 @@ export const docsSections: DocsSection[] = [
         <Table
           head={['Your situation', 'Example', 'Score we use']}
           rows={[
-            ['Missing a real case is worse', 'Finding an illness', 'Recall or F2'],
+            ['Missing a real case is worse', 'Finding an illness', 'F2'],
             ['A false alarm is worse', 'Filtering spam', 'Precision'],
-            ['One category is rare, no preference', 'Fraud in 1% of payments', 'PR-AUC and macro-F1'],
-            ['Categories are balanced', 'Half yes, half no', 'ROC-AUC and accuracy'],
+            ['One category is rare, no preference', 'Fraud in 1% of payments', 'Average precision'],
+            ['Categories are balanced', 'Half yes, half no', 'ROC AUC'],
             ['More than two categories', 'Low, medium or high risk', 'Macro-F1'],
-            ['Predicting a number', 'House prices', 'RMSE, or MAE when there are extreme values'],
+            ['Predicting a number', 'House prices', 'RMSE, or average error (MAE) when there are extreme values'],
           ]}
         />
         <P>
