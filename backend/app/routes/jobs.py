@@ -4,7 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from fastapi.responses import FileResponse
+from pydantic import ValidationError
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
 
@@ -13,9 +15,16 @@ from ..config import settings
 from ..csv_file import BadCsv, inspect_csv, read_preview
 from ..database import get_db
 from ..models import Job, JobStatus, User, new_id
-from ..schemas import Intake, JobResponse, PreviewResponse
+from ..schemas import (
+    ANSWERS,
+    AnswerRequest,
+    Intake,
+    JobResponse,
+    PreviewResponse,
+    QuestionResponse,
+)
 from ..security import CurrentUser
-from ..storage import delete_files, upload_path
+from ..storage import delete_files, output_dir, upload_path, work_dir
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 Db = Annotated[Session, Depends(get_db)]
@@ -119,6 +128,7 @@ def get_job(job: OwnJob) -> JobResponse:
 def delete_job(job: OwnJob, db: Db) -> None:
     db.delete(job)
     db.commit()
+    pipeline.stop(job.id)
     delete_files(job)
 
 
@@ -143,10 +153,70 @@ def start(job: OwnJob, db: Db) -> JobResponse:
         raise HTTPException(status.HTTP_409_CONFLICT, "This dataset has already been started.")
     if job.intake is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Answer the questions first.")
-    job.status = JobStatus.SUBMITTED
+    return hand_over(job, db, JobStatus.CREATED)
+
+
+def hand_over(job: Job, db: Session, status_now: JobStatus, answer: dict | None = None) -> JobResponse:
+    """Gives the job to the pipeline. Of two requests at the same moment, only one gets through."""
+    claimed = db.execute(
+        update(Job)
+        .where(Job.id == job.id, Job.status == status_now)
+        .values(status=JobStatus.SUBMITTED, message=None)
+    )
     db.commit()
+    if claimed.rowcount == 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This was already answered.")
+    if answer is not None:
+        pipeline.write_file(work_dir(job) / "answer.json", answer)
     pipeline.queue_job(job.id)
+    db.refresh(job)
     return JobResponse.model_validate(job)
+
+
+@router.get("/{job_id}/question")
+def get_question(job: OwnJob) -> QuestionResponse:
+    question = pipeline.read_file(work_dir(job) / "question.json")
+    if job.status != JobStatus.AWAITING_INPUT or question is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "There is no open question.")
+    return QuestionResponse.model_validate(question)
+
+
+@router.post("/{job_id}/answer")
+def answer_question(body: AnswerRequest, job: OwnJob, db: Db) -> JobResponse:
+    question = get_question(job)
+    if question.id != body.question_id:  # answered in another tab
+        raise HTTPException(status.HTTP_409_CONFLICT, "This was already answered.")
+    adapter = ANSWERS[question.kind]
+    try:
+        answer = adapter.dump_python(adapter.validate_python(body.answer))
+    except ValidationError:
+        raise invalid("answer", "Something in your answer is missing or not possible.") from None
+    return hand_over(
+        job, db, JobStatus.AWAITING_INPUT, {"question_id": question.id, "answer": answer}
+    )
+
+
+@router.post("/{job_id}/retry")
+def retry(job: OwnJob, db: Db) -> JobResponse:
+    """Runs the step that failed once more, with the same answers."""
+    return hand_over(job, db, JobStatus.FAILED)
+
+
+@router.get("/{job_id}/results")
+def get_results(job: OwnJob) -> dict:
+    results = pipeline.read_file(work_dir(job) / "results.json")
+    if job.status != JobStatus.DONE or results is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The results are not ready yet.")
+    return results
+
+
+@router.get("/{job_id}/files/{name}")
+def download(name: str, job: OwnJob) -> FileResponse:
+    folder = output_dir(job)
+    # Only names that are really in the folder, so a name can't lead anywhere else.
+    if job.status != JobStatus.DONE or name not in {path.name for path in folder.iterdir()}:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This file doesn't exist.")
+    return FileResponse(folder / name, filename=name)
 
 
 def check_intake(intake: Intake, columns: list[str]) -> Intake:

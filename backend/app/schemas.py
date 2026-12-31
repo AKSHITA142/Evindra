@@ -1,7 +1,16 @@
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    FiniteFloat,
+    StringConstraints,
+    TypeAdapter,
+)
 
 Username = Annotated[
     str,
@@ -73,6 +82,80 @@ class JobResponse(BaseModel):
     status: str
     progress: int
     message: str | None
+
+
+class QuestionResponse(BaseModel):
+    """What the pipeline asks. The form of `data` depends on `kind`, see frontend/src/lib/approvals.ts."""
+
+    id: str
+    kind: Literal["goal", "plan", "columns", "score", "review"]
+    data: dict[str, Any]
+    error: str | None  # why the last answer was not possible
+
+
+class AnswerRequest(BaseModel):
+    question_id: str
+    answer: dict[str, Any]
+
+
+class GoalAnswer(BaseModel):
+    task: Literal["classification", "regression", "clustering", "unknown"]
+    target: str | None
+    brief: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=900)]
+    first_in_dates: Literal["day", "month"] | None
+
+
+class ColumnAnswer(BaseModel):
+    kind: Literal[
+        "discrete", "continuous", "binary", "nominal", "ordinal", "date", "id", "text", "metadata"
+    ]
+    min: FiniteFloat | None
+    max: FiniteFloat | None
+    not_future: bool
+    same_spelling: bool
+    order: list[str]
+
+
+class PlanAnswer(BaseModel):
+    columns: dict[str, ColumnAnswer]
+    exclude: list[str]
+    merge_spellings: list[str]
+    blank_impossible: list[str]
+    use_rules: list[str]
+    drop_repeats: bool
+    strategy: Literal["random", "stratified", "time", "group"]
+    key: str | None
+    test_size: Annotated[float, Field(ge=0.05, le=0.5)]
+    model_family: Literal["linear", "tree", "unsure"]
+    worse_mistake: Literal["missed_positive", "false_alarm", "none"]
+    metric: str
+    positive_label: str | None
+
+
+class BackAnswer(BaseModel):
+    back: Literal[True]
+
+
+class ColumnsAnswer(BaseModel):
+    accepted: list[str]
+
+
+class ScoreAnswer(BaseModel):
+    use: Literal["recommended", "keep"]
+
+
+class ReviewAnswer(BaseModel):
+    action: Literal["confirm", "undo", "run"]
+    choices: dict[str, str] = {}
+
+
+ANSWERS: dict[str, TypeAdapter] = {
+    "goal": TypeAdapter(GoalAnswer),
+    "plan": TypeAdapter(PlanAnswer | BackAnswer),
+    "columns": TypeAdapter(ColumnsAnswer),
+    "score": TypeAdapter(ScoreAnswer),
+    "review": TypeAdapter(ReviewAnswer),
+}
 
 
 class PreviewResponse(BaseModel):
