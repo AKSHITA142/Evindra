@@ -265,6 +265,7 @@ export const docsSections: DocsSection[] = [
             },
           ]}
         />
+        <P>In between, it may ask one short question, about a new column or a score that fits better.</P>
         <SubHeading>Changing a decision</SubHeading>
         <P>
           You can change any decision, such as using the mean instead of the median for one column, and run again. The

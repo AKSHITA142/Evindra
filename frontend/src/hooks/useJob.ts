@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { ApiError } from '../lib/api'
-import { getJob, isFinished, knownJob } from '../lib/jobs'
+import { getJob, isFinished, knownJob, type Job } from '../lib/jobs'
 
-const REFRESH_MS = 4000
+const REFRESH_MS = 2500
 
-/** Loads one job, starting with what is already known. With `follow`, keeps it up to date until it finishes. */
+/** Loads one job, starting with what is already known. With `follow`, keeps it up to date while it is being worked on. */
 export function useJob(id: string, follow = false) {
   const [job, setJob] = useState(() => knownJob(id))
   const [error, setError] = useState('')
+  const [round, setRound] = useState(0)
 
   useEffect(() => {
     let timer: number | undefined
@@ -19,7 +20,7 @@ export function useJob(id: string, follow = false) {
         if (stopped) return
         setJob(latest)
         setError('')
-        if (follow && !isFinished(latest.status)) timer = window.setTimeout(load, REFRESH_MS)
+        if (follow && !isFinished(latest.status) && latest.status !== 'awaiting_input') timer = window.setTimeout(load, REFRESH_MS)
       } catch (failure) {
         if (stopped) return
         const { status, message } = failure as ApiError
@@ -35,7 +36,13 @@ export function useJob(id: string, follow = false) {
       stopped = true
       window.clearTimeout(timer)
     }
-  }, [id, follow])
+  }, [id, follow, round])
 
-  return { job, error }
+  /** Follows the job again after the user did something. */
+  function update(latest: Job) {
+    setJob(latest)
+    setRound((count) => count + 1)
+  }
+
+  return { job, error, update }
 }

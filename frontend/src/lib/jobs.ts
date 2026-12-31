@@ -1,4 +1,6 @@
 import { api, uploadFile } from './api'
+import type { Question } from './approvals'
+import type { Reviewed } from './results'
 
 /** The user's answers. Mirrors Intake in backend/app/schemas.py. */
 export type Intake = {
@@ -71,6 +73,12 @@ async function remember(request: Promise<Job>) {
 export const getJob = (id: string) => remember(api('GET', `/jobs/${id}`))
 export const saveIntake = (id: string, intake: Intake) => remember(api('PUT', `/jobs/${id}/intake`, intake))
 export const startJob = (id: string) => remember(api('POST', `/jobs/${id}/start`))
+export const retryJob = (id: string) => remember(api('POST', `/jobs/${id}/retry`))
+export const getQuestion = (id: string) => api<Question>('GET', `/jobs/${id}/question`)
+export const answerQuestion = (id: string, question_id: string, answer: object) =>
+  remember(api('POST', `/jobs/${id}/answer`, { question_id, answer }))
+export const getResults = (id: string) => api<Reviewed>('GET', `/jobs/${id}/results`)
+export const fileUrl = (id: string, name: string) => `/api/jobs/${id}/files/${name}`
 export const uploadJob = (file: File, onProgress: (percent: number) => void, signal: AbortSignal) =>
   remember(uploadFile('/jobs', file, onProgress, signal))
 
