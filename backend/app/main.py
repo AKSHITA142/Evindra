@@ -5,14 +5,14 @@ from fastapi import FastAPI
 
 from . import pipeline
 from .config import settings
-from .database import Base, engine
+from .database import update_tables
 from .routes import auth, jobs
 from .schemas import ConfigResponse
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    Base.metadata.create_all(engine)
+    update_tables()
     pipeline.queue_waiting_jobs()
     yield
 

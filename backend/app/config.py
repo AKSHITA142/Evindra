@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -28,6 +29,15 @@ class Settings(BaseSettings):
     test_username: str = ""
     test_email: str = ""
     test_password: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def name_the_driver(cls, url: str) -> str:
+        """Hosts give links that start with postgresql://. SQLAlchemy also needs the driver's name."""
+        for start in ("postgresql://", "postgres://"):
+            if url.startswith(start):
+                return "postgresql+psycopg://" + url.removeprefix(start)
+        return url
 
 
 settings = Settings()

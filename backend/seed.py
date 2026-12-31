@@ -6,7 +6,7 @@ For local development only. The login comes from TEST_USERNAME, TEST_EMAIL and T
 from sqlalchemy import select
 
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal, update_tables
 from app.models import User
 from app.security import hash_password
 
@@ -17,7 +17,7 @@ def main() -> None:
     if not (settings.test_username and settings.test_email and settings.test_password):
         raise SystemExit("Set TEST_USERNAME, TEST_EMAIL and TEST_PASSWORD in .env first.")
 
-    Base.metadata.create_all(engine)
+    update_tables()
     email = settings.test_email.lower()  # the login page looks emails up in lower case
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == email))
