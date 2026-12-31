@@ -14,6 +14,8 @@ export type Results = {
   /** Test rows in each group, when the goal is to find groups. */
   group_sizes?: number[]
   files: ResultFile[]
+  /** The kind of files that the best model was trained on. Missing in older results. */
+  best_kind?: ModelKind
   decisions: Decision[]
   warnings: string[]
   /** Where the best model is wrong. */

@@ -2,20 +2,28 @@ import { useState } from 'react'
 import type { ModelKind, ResultFile } from '../../lib/results'
 import { Choices } from '../ui/Choices'
 
-/** Without `fileUrl` the files can't be downloaded, and the note says why. */
-type Props = { files: ResultFile[]; fileUrl?: (name: string) => string; note: string }
+const hints: Record<ModelKind, string> = {
+  tree: 'Files for random forest, XGBoost and similar. Numbers keep their size.',
+  linear: 'Files for linear models, support vector machines and neural networks. Numbers are scaled.',
+}
 
-export function ResultFiles({ files, fileUrl, note }: Props) {
-  const [kind, setKind] = useState<ModelKind>('tree')
+/** Without `fileUrl` the files can't be downloaded, and the note says why. */
+type Props = { files: ResultFile[]; bestKind?: ModelKind; fileUrl?: (name: string) => string; note: string }
+
+export function ResultFiles({ files, bestKind = 'tree', fileUrl, note }: Props) {
+  const [chosen, setChosen] = useState<ModelKind>()
+  const kind = chosen ?? bestKind // running again can change the best model
   const shown = files.filter((file) => !file.variant || file.variant === kind)
   return (
     <section aria-label="Your files" className="panel p-6">
       <h2 className="text-title">Your files</h2>
-      <div className="mt-4">
+      <p className="mt-1 text-sm text-pretty text-muted">The best model is already trained. It is in model.joblib.</p>
+      <div className="mt-5">
         <Choices
-          label="Which model will you train?"
+          label="Training your own model? Choose its type"
+          hint={hints[kind]}
           value={kind}
-          onChange={setKind}
+          onChange={setChosen}
           options={[
             { value: 'tree', label: 'Tree-based' },
             { value: 'linear', label: 'Linear' },

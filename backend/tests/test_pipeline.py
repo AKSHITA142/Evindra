@@ -102,6 +102,7 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
     results = review["data"]["results"]
     assert review["kind"] == "review" and results["ranking"]["models"]
     assert results["train_rows"] + results["test_rows"] == 120
+    assert results["best_kind"] in ("tree", "linear")
     assert dataset.client.get(f"{dataset.url}/results").status_code == 409
     assert dataset.client.get(f"{dataset.url}/files/test_tree.csv").status_code == 404
 

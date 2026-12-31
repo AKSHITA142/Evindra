@@ -213,6 +213,7 @@ export const customerResults: Results = {
   },
   group_sizes: [140, 120, 84, 56],
   files: files('1,600', '400'),
+  best_kind: 'linear',
   decisions: decisions([
     {
       id: 'spend-scale',

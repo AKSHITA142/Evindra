@@ -26,6 +26,7 @@ export function ResultsView({ results, review, fileUrl }: { results: Results; re
         <div className="lg:sticky lg:top-24 lg:row-span-2">
           <ResultFiles
             files={files}
+            bestKind={results.best_kind}
             fileUrl={fileUrl}
             note={review ? 'You can download them after you confirm the results.' : 'With your own data, you can download each file here.'}
           />
