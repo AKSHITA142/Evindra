@@ -145,6 +145,11 @@ export const docsSections: DocsSection[] = [
           ]}
         />
 
+        <P>
+          While this runs, open the live logs from your dataset's page. They show what the AI looks at, what it chooses
+          and why, and how each model scores.
+        </P>
+
         <SubHeading>What cleaning looks like</SubHeading>
         <BeforeAfter
           items={[
