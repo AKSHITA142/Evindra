@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Loading, OpenQuestion } from '../components/approvals/OpenQuestion'
+import { LogRow } from '../components/jobs/LogLines'
 import { Navbar } from '../components/layout/Navbar'
 import { ResultsView } from '../components/results/ResultsView'
 import { useJob } from '../hooks/useJob'
 import { useLoad } from '../hooks/useLoad'
+import { useLogs } from '../hooks/useLogs'
 import type { ApiError } from '../lib/api'
 import {
   deleteJob, fileSize, fileUrl, getConfig, getResults, isFinished, plural, retryJob, statusLabel, type Intake, type Job,
@@ -35,7 +37,10 @@ export function JobPage() {
         {asking || done ? (
           <>
             <p className="mt-3 mb-8 break-words text-soft">
-              {job.file_name}, {about}
+              {job.file_name}, {about}.{' '}
+              <Link to={`/dashboard/jobs/${job.id}/logs`} className={linkStyle}>
+                See the logs
+              </Link>
             </p>
             {asking ? <OpenQuestion key={job.id} job={job} onUpdate={update} /> : <FinishedResults job={job} />}
           </>
@@ -52,6 +57,30 @@ export function JobPage() {
         </div>
       </main>
     </>
+  )
+}
+
+const linkStyle = 'border-b border-muted transition-colors hover:border-fg'
+
+/** The newest lines of the live log, and the way to all of them. */
+function LatestLogs({ job }: { job: Job }) {
+  const { lines = [] } = useLogs(job.id, !isFinished(job.status))
+  if (!lines.length) return null
+  const first = Math.max(0, lines.length - 3)
+  return (
+    <div aria-live="off" className="mt-6 border-t border-line pt-5">
+      <h3 className="font-medium">{isFinished(job.status) ? 'What happened last' : 'Happening now'}</h3>
+      <ol className="mt-1">
+        {lines.slice(first).map((line, i) => (
+          <LogRow key={first + i} line={line} />
+        ))}
+      </ol>
+      <p className="mt-3">
+        <Link to={`/dashboard/jobs/${job.id}/logs`} className={linkStyle}>
+          See the live logs
+        </Link>
+      </p>
+    </div>
   )
 }
 
@@ -110,6 +139,7 @@ function StatusPanel({ job, onUpdate }: { job: Job; onUpdate: (job: Job) => void
       <p role="alert" className="mt-3 text-problem empty:hidden">
         {error}
       </p>
+      <LatestLogs job={job} />
     </section>
   )
 }
