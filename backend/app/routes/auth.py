@@ -1,21 +1,22 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import User
-from ..schemas import LoginRequest, RegisterRequest, UserResponse
+from ..models import Job, LoginSession, User
+from ..schemas import DeleteAccountRequest, LoginRequest, RegisterRequest, UserResponse
 from ..security import (
     CurrentUser,
     SessionToken,
+    check_password,
     end_session,
     hash_password,
-    password_matches,
     start_session,
 )
+from ..storage import delete_user_files
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 Db = Annotated[Session, Depends(get_db)]
@@ -47,8 +48,9 @@ def register(body: RegisterRequest, response: Response, db: Db) -> UserResponse:
 
 @router.post("/login")
 def login(body: LoginRequest, response: Response, db: Db) -> UserResponse:
-    user = db.scalar(select(User).where(User.email == body.email.lower()))
-    if not password_matches(body.password, user):
+    email = body.email.lower()
+    user = db.scalar(select(User).where(User.email == email))
+    if not check_password(db, f"login:{email}", body.password, user):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is incorrect.")
     start_session(db, user, response)
     return UserResponse.model_validate(user)
@@ -62,3 +64,20 @@ def logout(response: Response, db: Db, token: SessionToken = None) -> None:
 @router.get("/me")
 def me(user: CurrentUser) -> UserResponse:
     return UserResponse.model_validate(user)
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    body: DeleteAccountRequest, user: CurrentUser, response: Response, db: Db
+) -> None:
+    # Counted apart from login, so a stranger who blocks the login can't block this.
+    if not check_password(db, f"account:{user.id}", body.password, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This password is incorrect.")
+    user_id = user.id
+    # SQLite doesn't remove these by itself.
+    db.execute(delete(Job).where(Job.owner_id == user_id))
+    db.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
+    db.execute(delete(User).where(User.id == user_id))
+    db.commit()
+    delete_user_files(user_id)
+    end_session(db, None, response)

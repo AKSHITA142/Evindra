@@ -8,6 +8,8 @@ Username = Annotated[
     StringConstraints(strip_whitespace=True, min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$"),
 ]
 
+TypedPassword = Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
 
 class RegisterRequest(BaseModel):
     username: Username
@@ -17,7 +19,11 @@ class RegisterRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+    password: TypedPassword
+
+
+class DeleteAccountRequest(BaseModel):
+    password: TypedPassword
 
 
 class UserResponse(BaseModel):

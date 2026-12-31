@@ -1,9 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from app.models import LoginSession, User
+from app.config import settings
+from app.main import app
+from app.models import Job, LoginSession, PasswordAttempts, User
 from app.security import SESSION_COOKIE
 
 ASHA = {"username": "asha", "email": "asha@example.com", "password": "correct-horse"}
@@ -86,3 +89,74 @@ def test_expired_session_is_refused(client, db):
     db.commit()
     db.expire_all()
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_login_stops_after_too_many_wrong_passwords(client):
+    register(client)
+    for _ in range(5):
+        assert log_in(client, password="wrong-password").status_code == 401
+    # Even the right password is refused now, in any letter case of the email.
+    blocked = log_in(client, email="ASHA@example.com")
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"] == "Too many attempts. Try again in 15 minutes."
+    # Nobody else is affected, and an unknown email behaves the same.
+    register(client, username="ravi", email="ravi@example.com")
+    assert log_in(client, email="ravi@example.com").status_code == 200
+    unknown = [log_in(client, email="nobody@example.com").status_code for _ in range(6)]
+    assert unknown == [401] * 5 + [429]
+
+
+def test_login_works_again_after_the_wait(client, db):
+    register(client)
+    for _ in range(6):
+        log_in(client, password="wrong-password")
+    db.execute(update(PasswordAttempts).values(last_at=datetime.now(UTC) - timedelta(minutes=16)))
+    db.commit()
+    assert log_in(client).status_code == 200
+
+
+def test_a_correct_password_clears_the_count(client):
+    register(client)
+    for _ in range(2):
+        for _ in range(4):
+            assert log_in(client, password="wrong-password").status_code == 401
+        assert log_in(client).status_code == 200
+
+
+def delete_account(client, password):
+    return client.post("/api/auth/delete-account", json={"password": password})
+
+
+def test_blocked_login_does_not_block_the_account_page(client):
+    register(client)
+    for _ in range(6):
+        log_in(TestClient(app), password="wrong-password")
+    # The account page has its own limit.
+    tries = [delete_account(client, "wrong-password").status_code for _ in range(6)]
+    assert tries == [403] * 5 + [429]
+
+
+def test_delete_account_removes_only_that_user(client, db, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "storage_dir", tmp_path)
+    csv = {"file": ("data.csv", b"a,b\n1,2\n3,4\n")}
+    ravi = TestClient(app)
+    register(ravi, username="ravi", email="ravi@example.com")
+    register(client)
+    assert ravi.post("/api/jobs", files=csv).status_code == 201
+    assert client.post("/api/jobs", files=csv).status_code == 201
+
+    assert delete_account(client, "wrong-password").status_code == 403
+    assert db.scalar(select(User).where(User.username == "asha"))
+
+    assert delete_account(client, ASHA["password"]).status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
+    assert log_in(client).status_code == 401
+    assert [user.username for user in db.scalars(select(User))] == ["ravi"]
+    assert len(db.scalars(select(Job)).all()) == 1
+    assert len([path for path in tmp_path.rglob("*") if path.is_file()]) == 1
+    assert len(ravi.get("/api/jobs").json()) == 1
+    assert register(client).status_code == 201  # the email and username are free again
+
+
+def test_deleting_an_account_needs_a_login(client):
+    assert delete_account(client, "x").status_code == 401

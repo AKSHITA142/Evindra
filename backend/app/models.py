@@ -43,6 +43,16 @@ class LoginSession(Base):
     user: Mapped[User] = relationship()
 
 
+class PasswordAttempts(Base):
+    """Recent password checks that did not succeed. A correct password removes the row."""
+
+    __tablename__ = "password_attempts"
+
+    key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)  # whose password was tried
+    count: Mapped[int]
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class JobStatus(StrEnum):
     CREATED = "created"  # file uploaded, questions not answered yet
     SUBMITTED = "submitted"  # answered, waiting for the pipeline to pick it up

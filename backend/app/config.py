@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     session_days: int = 14
 
+    # After this many wrong passwords, checking stops for this long.
+    password_attempts: int = 5
+    password_lock_minutes: int = 15
+
     # Uploaded files and results: storage_dir/{user_id}/{job_id}/
     storage_dir: Path = BACKEND_DIR / "storage"
     max_upload_mb: int = 200

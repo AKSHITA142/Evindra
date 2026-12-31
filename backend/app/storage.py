@@ -19,5 +19,9 @@ def output_dir(job: Job) -> Path:
     return job_dir(job) / "output"
 
 
+def delete_user_files(user_id: int) -> None:
+    shutil.rmtree(settings.storage_dir / str(user_id), ignore_errors=True)
+
+
 def delete_files(job: Job) -> None:
     shutil.rmtree(job_dir(job), ignore_errors=True)
