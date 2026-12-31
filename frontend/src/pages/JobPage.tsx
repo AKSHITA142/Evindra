@@ -117,13 +117,16 @@ function DeleteButton({ job }: { job: Job }) {
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   async function remove() {
+    setBusy(true)
     try {
       await deleteJob(job.id)
       navigate('/dashboard', { replace: true })
     } catch (failure) {
       setError((failure as ApiError).message)
+      setBusy(false)
     }
   }
 
@@ -137,8 +140,8 @@ function DeleteButton({ job }: { job: Job }) {
   return (
     <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
       <p>Delete the file and your answers? This can't be undone.</p>
-      <button type="button" onClick={() => void remove()} className="cursor-pointer rounded-[9px] border border-problem px-4 py-1.5 text-problem">
-        Delete
+      <button type="button" disabled={busy} onClick={() => void remove()} className="cursor-pointer rounded-[9px] border border-problem px-4 py-1.5 text-problem disabled:cursor-wait disabled:opacity-70">
+        {busy ? 'Deleting…' : 'Delete'}
       </button>
       <button type="button" autoFocus onClick={() => setAsking(false)} className="cursor-pointer text-muted hover:text-fg">
         Keep it
