@@ -4,8 +4,10 @@ import { DropZone } from '../components/jobs/DropZone'
 import { Navbar } from '../components/layout/Navbar'
 import { uploadFile, type ApiError } from '../lib/api'
 import { fileSize, getConfig, plural, type Config, type Job } from '../lib/jobs'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export function UploadPage() {
+  usePageTitle('Upload data')
   const navigate = useNavigate()
   const [limits, setLimits] = useState<Config>()
   const [file, setFile] = useState<File>()

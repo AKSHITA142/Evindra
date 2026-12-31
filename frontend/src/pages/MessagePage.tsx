@@ -1,8 +1,10 @@
 import { Navbar } from '../components/layout/Navbar'
 import { ButtonLink } from '../components/ui/ButtonLink'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 /** A page with one message, such as an address that doesn't exist. */
 export function MessagePage({ title }: { title: string }) {
+  usePageTitle(title)
   return (
     <>
       <Navbar />

@@ -5,8 +5,10 @@ import { docsSections } from '../components/docs/sections'
 import { Footer } from '../components/layout/Footer'
 import { Navbar } from '../components/layout/Navbar'
 import { useActiveStep } from '../hooks/useActiveStep'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export function DocsPage() {
+  usePageTitle('Docs')
   const article = useRef<HTMLElement>(null)
   const active = useActiveStep(article, 0.35)
 

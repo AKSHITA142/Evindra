@@ -5,10 +5,12 @@ import { Navbar } from '../components/layout/Navbar'
 import { useJob } from '../hooks/useJob'
 import { getPreview, plural, type Preview } from '../lib/jobs'
 import { MessagePage } from './MessagePage'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export function AnswersPage() {
   const { jobId = '' } = useParams()
   const { job, error } = useJob(jobId)
+  usePageTitle(job?.file_name || error)
   const [preview, setPreview] = useState<Preview>()
 
   useEffect(() => {

@@ -5,10 +5,12 @@ import { useJob } from '../hooks/useJob'
 import type { ApiError } from '../lib/api'
 import { deleteJob, fileSize, getConfig, isFinished, plural, statusLabel, type Intake, type Job } from '../lib/jobs'
 import { MessagePage } from './MessagePage'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export function JobPage() {
   const { jobId = '' } = useParams()
   const { job, error } = useJob(jobId, true)
+  usePageTitle(job?.file_name || error)
 
   if (error && !job) return <MessagePage title={error} />
   if (!job) return <Navbar />

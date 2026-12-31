@@ -5,8 +5,10 @@ import { Navbar } from '../components/layout/Navbar'
 import { ButtonLink } from '../components/ui/ButtonLink'
 import type { ApiError } from '../lib/api'
 import { getJobs, jobPath, needsUser, plural, statusLabel, type Job } from '../lib/jobs'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export function DashboardPage() {
+  usePageTitle('Dashboard')
   const { user } = useAuth()
   const [jobs, setJobs] = useState<Job[]>()
   const [error, setError] = useState('')

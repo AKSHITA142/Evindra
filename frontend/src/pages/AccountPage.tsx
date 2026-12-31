@@ -3,8 +3,10 @@ import { useAuth } from '../auth/AuthContext'
 import { PasswordField } from '../components/auth/PasswordField'
 import { Navbar } from '../components/layout/Navbar'
 import { api, type ApiError } from '../lib/api'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export function AccountPage() {
+  usePageTitle('Account')
   const { user } = useAuth()
   return (
     <>

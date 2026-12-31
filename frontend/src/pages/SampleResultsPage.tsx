@@ -4,8 +4,10 @@ import { Navbar } from '../components/layout/Navbar'
 import { ResultsView } from '../components/results/ResultsView'
 import { ButtonLink } from '../components/ui/ButtonLink'
 import { sampleResults } from '../data/sampleResults'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export function SampleResultsPage() {
+  usePageTitle('Sample results')
   const { user } = useAuth()
   return (
     <>
