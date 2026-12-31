@@ -21,7 +21,11 @@ export function useJob(id: string, follow = false) {
         setError('')
         if (follow && !isFinished(latest.status)) timer = window.setTimeout(load, REFRESH_MS)
       } catch (failure) {
-        if (!stopped) setError((failure as ApiError).message)
+        if (stopped) return
+        const { status, message } = failure as ApiError
+        setError(message)
+        // The connection or the server is down for now, so keep trying.
+        if (follow && (status === 0 || status >= 500)) timer = window.setTimeout(load, REFRESH_MS)
       }
     }
 
