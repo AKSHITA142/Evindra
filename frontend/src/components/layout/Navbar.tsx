@@ -39,6 +39,9 @@ function NavLinks() {
     )
   }
 
+  // Still checking who this is. Login links would flash by for people who are signed in.
+  if (user === undefined && pathname.startsWith('/dashboard')) return null
+
   // The login and signup forms already link to each other.
   const onForm = pathname === '/login' || pathname === '/signup'
   return (

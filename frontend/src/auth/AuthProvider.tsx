@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../lib/api'
+import { forgetJobs, getJobs } from '../lib/jobs'
 import { AuthContext, type AuthState, type User } from './AuthContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -8,6 +9,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api<User>('GET', '/auth/me').then(setUser, () => setUser(null))
   }, [])
+
+  // Loads the datasets early, so the dashboard opens at once.
+  useEffect(() => {
+    if (user) getJobs().catch(() => {}) // the dashboard shows the error
+    return forgetJobs
+  }, [user])
 
   const value = useMemo<AuthState>(
     () => ({

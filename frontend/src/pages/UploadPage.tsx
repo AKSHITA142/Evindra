@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { DropZone } from '../components/jobs/DropZone'
 import { Navbar } from '../components/layout/Navbar'
-import { uploadFile, type ApiError } from '../lib/api'
-import { fileSize, getConfig, plural, type Config, type Job } from '../lib/jobs'
+import type { ApiError } from '../lib/api'
+import { fileSize, getConfig, plural, uploadJob, type Config } from '../lib/jobs'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 export function UploadPage() {
@@ -34,7 +34,7 @@ export function UploadPage() {
     setPercent(0)
     running.current = new AbortController()
     try {
-      const job = await uploadFile<Job>('/jobs', chosen, setPercent, running.current.signal)
+      const job = await uploadJob(chosen, setPercent, running.current.signal)
       navigate(`/dashboard/jobs/${job.id}/intake`, { replace: true })
     } catch (failure) {
       setError((failure as ApiError).message)

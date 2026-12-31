@@ -4,13 +4,13 @@ import { useAuth } from '../auth/AuthContext'
 import { Navbar } from '../components/layout/Navbar'
 import { ButtonLink } from '../components/ui/ButtonLink'
 import type { ApiError } from '../lib/api'
-import { getJobs, jobPath, needsUser, plural, statusLabel, type Job } from '../lib/jobs'
+import { getJobs, jobPath, knownJobs, needsUser, plural, statusLabel, type Job } from '../lib/jobs'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 export function DashboardPage() {
   usePageTitle('Dashboard')
   const { user } = useAuth()
-  const [jobs, setJobs] = useState<Job[]>()
+  const [jobs, setJobs] = useState(knownJobs)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -28,6 +28,7 @@ export function DashboardPage() {
         <p role="alert" className="mt-8 text-problem empty:hidden">
           {error}
         </p>
+        {!jobs && !error && <p className="mt-12 text-muted">Loading your datasets…</p>}
         {jobs?.length === 0 && (
           <div className="panel mt-10 px-6 py-16 text-center">
             <h2 className="text-title">Start with your first dataset</h2>

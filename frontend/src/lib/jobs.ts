@@ -1,4 +1,4 @@
-import { api } from './api'
+import { api, uploadFile } from './api'
 
 /** The user's answers. Mirrors Intake in backend/app/schemas.py. */
 export type Intake = {
@@ -34,12 +34,51 @@ export type Preview = { columns: string[]; rows: string[][] }
 export type Config = { max_upload_mb: number; max_rows: number; pipeline_connected: boolean }
 
 export const getConfig = () => api<Config>('GET', '/config')
-export const getJobs = () => api<Job[]>('GET', '/jobs')
-export const getJob = (id: string) => api<Job>('GET', `/jobs/${id}`)
 export const getPreview = (id: string) => api<Preview>('GET', `/jobs/${id}/preview`)
-export const saveIntake = (id: string, intake: Intake) => api<Job>('PUT', `/jobs/${id}/intake`, intake)
-export const startJob = (id: string) => api<Job>('POST', `/jobs/${id}/start`)
-export const deleteJob = (id: string) => api<void>('DELETE', `/jobs/${id}`)
+
+/** What was loaded before, newest first. Pages show it at once while they ask for the latest. */
+type Known = { jobs?: Job[]; loading?: Promise<Job[]> }
+let known: Known = {}
+
+export const knownJobs = () => known.jobs
+export const knownJob = (id: string) => known.jobs?.find((job) => job.id === id)
+
+/** Must run when another person may use the page, such as after logging out. */
+export function forgetJobs() {
+  known = {}
+}
+
+/** Pages that ask at the same time share one request. */
+export function getJobs(): Promise<Job[]> {
+  const mine = known // so a late answer can't end up with the next person's jobs
+  mine.loading ??= api<Job[]>('GET', '/jobs')
+    .then((jobs) => (mine.jobs = jobs))
+    .finally(() => (mine.loading = undefined))
+  return mine.loading
+}
+
+async function remember(request: Promise<Job>) {
+  const mine = known
+  const job = await request
+  if (mine.jobs?.some(({ id }) => id === job.id)) {
+    mine.jobs = mine.jobs.map((other) => (other.id === job.id ? job : other))
+  } else {
+    mine.jobs &&= [job, ...mine.jobs]
+  }
+  return job
+}
+
+export const getJob = (id: string) => remember(api('GET', `/jobs/${id}`))
+export const saveIntake = (id: string, intake: Intake) => remember(api('PUT', `/jobs/${id}/intake`, intake))
+export const startJob = (id: string) => remember(api('POST', `/jobs/${id}/start`))
+export const uploadJob = (file: File, onProgress: (percent: number) => void, signal: AbortSignal) =>
+  remember(uploadFile('/jobs', file, onProgress, signal))
+
+export async function deleteJob(id: string) {
+  const mine = known
+  await api('DELETE', `/jobs/${id}`)
+  mine.jobs = mine.jobs?.filter((job) => job.id !== id)
+}
 
 const statusLabels: Record<string, string> = {
   created: 'Needs your answers',

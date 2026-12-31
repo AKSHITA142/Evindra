@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { ApiError } from '../lib/api'
-import { getJob, isFinished, type Job } from '../lib/jobs'
+import { getJob, isFinished, knownJob } from '../lib/jobs'
 
 const REFRESH_MS = 4000
 
-/** Loads one job. With `follow`, keeps it up to date until it finishes. */
+/** Loads one job, starting with what is already known. With `follow`, keeps it up to date until it finishes. */
 export function useJob(id: string, follow = false) {
-  const [job, setJob] = useState<Job>()
+  const [job, setJob] = useState(() => knownJob(id))
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -24,6 +24,7 @@ export function useJob(id: string, follow = false) {
         if (stopped) return
         const { status, message } = failure as ApiError
         setError(message)
+        if (status === 404) setJob(undefined)
         // The connection or the server is down for now, so keep trying.
         if (follow && (status === 0 || status >= 500)) timer = window.setTimeout(load, REFRESH_MS)
       }
