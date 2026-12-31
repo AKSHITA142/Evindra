@@ -16,6 +16,8 @@ export type Results = {
   files: ResultFile[]
   /** The kind of files that the best model was trained on. Missing in older results. */
   best_kind?: ModelKind
+  /** What to try next with the best model. Missing in older results. */
+  improve?: Improve | null
   decisions: Decision[]
   warnings: string[]
   /** Where the best model is wrong. */
@@ -35,6 +37,14 @@ export type Ranking = {
   /** The best model on the locked test set, measured once. Null when it can't be measured. */
   test_score: number | null
   test_baseline: number | null
+}
+
+export type Improve = {
+  model: string
+  /** The training file that this model needs. */
+  file: string
+  settings: { name: string; label: string; about: string; best: string; tested: boolean; next: string }[]
+  tips: string[]
 }
 
 export type RankedModel = { name: string; score: number; spread: number; fit_seconds: number }

@@ -1,4 +1,5 @@
 import type { Decision, ResultFile, Results } from '../lib/results'
+import { loanImprove } from './sampleImprove'
 
 type Sample = Omit<Decision, 'options'> & { alternatives: string[] }
 
@@ -45,6 +46,7 @@ export const loanResults: Results = {
     ],
   },
   files: files('948', '238'),
+  improve: loanImprove,
   decisions: decisions([
     {
       id: 'income-extreme',
