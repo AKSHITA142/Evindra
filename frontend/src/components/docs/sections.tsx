@@ -309,7 +309,7 @@ export const docsSections: DocsSection[] = [
           ]}
         />
         <P>
-          Models are ranked on the training set only. The test set is used once, at the very end, so the final score is
+          The results also show the range to try for each setting of the best model, if you want to improve it yourself. Models are ranked on the training set only. The test set is used once, at the very end, so the final score is
           an honest one.
         </P>
       </>
