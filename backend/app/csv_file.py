@@ -31,12 +31,14 @@ def inspect_csv(path: Path, max_rows: int) -> CsvInfo:
         header = next(rows, None)
         if header is None:
             raise BadCsv("This file is empty.")
+        if len(header) < 2:
+            raise BadCsv("This file has only one column. At least two are needed.")
 
         count = 0
         for count, row in enumerate(rows, start=1):
-            if len(row) > len(header):
+            if len(row) != len(header):
                 raise BadCsv(
-                    f"Data row {count:,} has {len(row)} values, but there are only "
+                    f"Data row {count:,} has {len(row)} values, but there are "
                     f"{len(header)} column names. Fix that row and upload the file again."
                 )
             if count > max_rows:
@@ -46,6 +48,8 @@ def inspect_csv(path: Path, max_rows: int) -> CsvInfo:
 
     if count == 0:
         raise BadCsv("This file has column names but no rows of data.")
+    if count == 1:
+        raise BadCsv("This file has only one row of data. At least two are needed.")
     return CsvInfo(encoding, delimiter, name_columns(header), count)
 
 
@@ -56,7 +60,7 @@ def read_preview(path: Path, encoding: str, delimiter: str, limit: int) -> list[
 def read_rows(path: Path, encoding: str, delimiter: str) -> Iterator[list[str]]:
     with path.open(encoding=encoding, newline="") as file:
         # Blank lines come back as empty lists.
-        yield from (row for row in csv.reader(file, delimiter=delimiter) if row)
+        yield from (row for row in csv.reader(file, delimiter=delimiter, strict=True) if row)
 
 
 def find_encoding(path: Path) -> str:
@@ -94,7 +98,8 @@ def find_delimiter(path: Path, encoding: str) -> str:
 
 
 def name_columns(header: list[str]) -> list[str]:
-    """Names blank and repeated columns the way pandas does, so the pipeline sees the same names."""
+    """Every column gets a name of its own, without spaces around it. Blank and repeated ones like in pandas."""
+    header = ["".join(c if c.isprintable() else " " for c in name).strip() for name in header]
     names: list[str] = []
     taken = set(header)
     for index, name in enumerate(header):
