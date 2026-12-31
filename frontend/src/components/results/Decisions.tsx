@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { plural } from '../../lib/jobs'
-import { needsReview, type Decision, type Review } from '../../lib/results'
+import { needsReview, optionLabel, type Decision, type Review } from '../../lib/results'
 import { Choices } from '../ui/Choices'
 
 type Show = 'all' | 'review'
@@ -49,14 +49,14 @@ export function Decisions({ decisions, review }: Props) {
 
       <div className="mt-5 overflow-hidden rounded-xl border border-line bg-panel">
         {shown.map((decision) => {
-          const { id, column, chosen, reason, alternatives } = decision
+          const { id, column, chosen, reason, options } = decision
           const current = changes[id] ?? chosen
           return (
             <details key={id} className="group border-line not-last:border-b">
               <summary className="grid cursor-pointer list-none grid-cols-[1fr_1.25rem] items-center gap-x-5 gap-y-1 px-5 py-4 transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 sm:grid-cols-[1fr_auto_1.25rem] [&::-webkit-details-marker]:hidden">
                 <span className="min-w-0">
                   <span className="block text-sm break-words text-muted">{column}</span>
-                  <span className="block font-medium text-pretty">{current}</span>
+                  <span className="block font-medium text-pretty">{optionLabel(decision, current)}</span>
                 </span>
                 <span
                   className={`text-sm max-sm:order-last ${
@@ -75,13 +75,13 @@ export function Decisions({ decisions, review }: Props) {
               </summary>
               <div className="px-5 pb-6">
                 <p className="max-w-[40rem] text-pretty text-soft">{reason}</p>
-                {alternatives.length > 0 && !confirmed && (
+                {options.length > 1 && !confirmed && (
                   <div className="mt-5">
                     <Choices
                       label="What should happen?"
                       value={current}
                       onChange={(option) => change(decision, option)}
-                      options={[chosen, ...alternatives].map((option) => ({ value: option, label: option }))}
+                      options={options}
                     />
                   </div>
                 )}

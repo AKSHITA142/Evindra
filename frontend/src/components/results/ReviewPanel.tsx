@@ -3,7 +3,7 @@ import type { Review } from '../../lib/results'
 
 /** Asks the user to confirm the results, and lists what they changed. */
 export function ReviewPanel({ review, toReview }: { review: Review; toReview: number }) {
-  const { confirmed, rounds, onUndo, onConfirm } = review
+  const { confirmed, rounds, can_undo, onUndo, onConfirm } = review
   return (
     <section aria-labelledby="review-title" className="panel panel-lit mt-9 p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
@@ -45,7 +45,7 @@ export function ReviewPanel({ review, toReview }: { review: Review; toReview: nu
               </li>
             ))}
           </ol>
-          {!confirmed && (
+          {!confirmed && can_undo && (
             <button type="button" onClick={onUndo} className="mt-4 cursor-pointer text-muted transition-colors hover:text-fg">
               Undo the last run
             </button>

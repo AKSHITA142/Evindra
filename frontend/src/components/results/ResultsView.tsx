@@ -5,8 +5,8 @@ import { GroupSizes } from './GroupSizes'
 import { ResultFiles } from './ResultFiles'
 import { ReviewPanel } from './ReviewPanel'
 
-/** The whole result of one dataset. It only draws what it is given, so real results can use it too. */
-export function ResultsView({ results, review }: { results: Results; review?: Review }) {
+/** The whole result of one dataset. It only draws what it is given, so the samples use it too. */
+export function ResultsView({ results, review, fileUrl }: { results: Results; review?: Review; fileUrl?: (name: string) => string }) {
   const { file_name, rows, columns, blanks, train_rows, test_rows, ranking, files, decisions, warnings, errors } = results
   return (
     <>
@@ -24,7 +24,11 @@ export function ResultsView({ results, review }: { results: Results; review?: Re
           {results.group_sizes && <GroupSizes sizes={results.group_sizes} />}
         </div>
         <div className="lg:sticky lg:top-24 lg:row-span-2">
-          <ResultFiles files={files} zipUrl={results.zip_url} />
+          <ResultFiles
+            files={files}
+            fileUrl={fileUrl}
+            note={review ? 'You can download them after you confirm the results.' : 'With your own data, you can download each file here.'}
+          />
           <dl className="mt-8 grid gap-3 px-6">
             <Compare label="Rows" change={rows} />
             <Compare label="Columns" change={columns} />

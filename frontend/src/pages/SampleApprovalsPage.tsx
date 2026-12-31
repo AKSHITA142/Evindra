@@ -11,7 +11,7 @@ import { sampleGoal, sampleIdeas, sampleMetricQuestion, samplePlan } from '../da
 import { loanResults } from '../data/sampleResults'
 import { usePageTitle } from '../hooks/usePageTitle'
 import type { Goal, Plan } from '../lib/approvals'
-import type { Results, ReviewRound } from '../lib/results'
+import { optionLabel, type Results, type ReviewRound } from '../lib/results'
 
 const steps = { goal: 'Goal', plan: 'Data plan', columns: 'New columns', score: 'Better score', results: 'Results' }
 type Step = keyof typeof steps
@@ -98,15 +98,17 @@ function SampleReview() {
     const changed = results.decisions.filter(({ id }) => id in choices)
     const decisions = results.decisions.map((decision) => {
       if (!(decision.id in choices)) return decision
-      const chosen = choices[decision.id]
-      const alternatives = [decision.chosen, ...decision.alternatives].filter((option) => option !== chosen)
-      return { ...decision, chosen, alternatives, reason: 'You chose this after seeing the results.', decided_by: 'user' as const }
+      return { ...decision, chosen: choices[decision.id], reason: 'You chose this after seeing the results.', decided_by: 'user' as const }
     })
     setVersions([...versions, { ...results, decisions }])
     setRounds([
       ...rounds,
       {
-        changes: changed.map(({ id, column, chosen }) => ({ column, before: chosen, after: choices[id] })),
+        changes: changed.map((decision) => ({
+          column: decision.column,
+          before: optionLabel(decision, decision.chosen),
+          after: optionLabel(decision, choices[decision.id]),
+        })),
         effect: 'In this sample the scores stay the same. With your data, you see the score before and after.',
       },
     ])
@@ -121,7 +123,7 @@ function SampleReview() {
   return (
     <ResultsView
       results={results}
-      review={{ confirmed, rounds, onRun: run, onUndo: undo, onConfirm: () => setConfirmed(true) }}
+      review={{ confirmed, rounds, can_undo: true, onRun: run, onUndo: undo, onConfirm: () => setConfirmed(true) }}
     />
   )
 }

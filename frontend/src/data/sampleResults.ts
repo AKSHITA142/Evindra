@@ -1,4 +1,12 @@
-import type { ResultFile, Results } from '../lib/results'
+import type { Decision, ResultFile, Results } from '../lib/results'
+
+type Sample = Omit<Decision, 'options'> & { alternatives: string[] }
+
+const decisions = (samples: Sample[]): Decision[] =>
+  samples.map(({ alternatives, ...decision }) => ({
+    ...decision,
+    options: [decision.chosen, ...alternatives].map((option) => ({ value: option, label: option })),
+  }))
 
 /** The files the pipeline saves. Finding groups has the same files. */
 const files = (train: string, test: string): ResultFile[] => [
@@ -37,7 +45,7 @@ export const loanResults: Results = {
     ],
   },
   files: files('948', '238'),
-  decisions: [
+  decisions: decisions([
     {
       id: 'income-extreme',
       column: 'income',
@@ -120,7 +128,7 @@ export const loanResults: Results = {
       decided_by: 'user',
       alternatives: [],
     },
-  ],
+  ]),
   warnings: [
     'The first two models are very close. The gap between them is smaller than their normal spread, so either is a fair choice.',
     'Only 22% of the loans were not repaid. More examples of unpaid loans would make the scores more certain.',
@@ -151,7 +159,7 @@ export const houseResults: Results = {
     ],
   },
   files: files('1,168', '292'),
-  decisions: [
+  decisions: decisions([
     {
       id: 'price-log',
       column: 'lot_area',
@@ -177,7 +185,7 @@ export const houseResults: Results = {
       confidence: 0.94,
       alternatives: ['Fill blanks with the most common value'],
     },
-  ],
+  ]),
   warnings: ['The first three models are close. The gap between them is smaller than their normal spread.'],
   errors: ['It is furthest off for the most expensive tenth of the houses, where it usually guesses too low.'],
 }
@@ -205,7 +213,7 @@ export const customerResults: Results = {
   },
   group_sizes: [140, 120, 84, 56],
   files: files('1,600', '400'),
-  decisions: [
+  decisions: decisions([
     {
       id: 'spend-scale',
       column: 'yearly_spend',
@@ -222,7 +230,7 @@ export const customerResults: Results = {
       decided_by: 'user',
       alternatives: [],
     },
-  ],
+  ]),
   warnings: ['Groups are a way to look at your data, not a proven fact. Check that they make sense to you before you use them.'],
   errors: [],
 }
