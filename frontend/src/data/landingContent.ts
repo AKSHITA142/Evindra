@@ -43,7 +43,7 @@ export const exampleRanking = [
   { model: 'Gradient boosting', score: 0.87 },
   { model: 'Random forest', score: 0.85 },
   { model: 'Extra trees', score: 0.84 },
-  { model: 'LightGBM', score: 0.83 },
+  { model: 'XGBoost', score: 0.83 },
   { model: 'Logistic regression', score: 0.79 },
 ]
 export const exampleBaseline = { model: 'Simple guess', score: 0.5 }

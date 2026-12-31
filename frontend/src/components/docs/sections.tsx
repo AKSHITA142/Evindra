@@ -34,7 +34,7 @@ export const docsSections: DocsSection[] = [
         <InOut
           input="your-messy-file.csv"
           steps={['Asks a few questions', 'Cleans and splits', 'Waits for your approval']}
-          outputs={['Training file', 'Test file', 'Saved steps', 'Model ranking', 'Report']}
+          outputs={['Training file', 'Test file', 'Saved steps', 'Trained model', 'Model ranking', 'Report']}
         />
         <P>
           It works on two kinds of problem: predicting a category, such as whether a loan will be repaid, and
@@ -82,7 +82,7 @@ export const docsSections: DocsSection[] = [
             {
               ask: 'Which column do you want to predict?',
               why: 'This is called the target. If you don’t know, AI suggests the three most likely columns with reasons, and you pick.',
-              answers: ['A column name', 'Unknown'],
+              answers: ['A column name', 'I don’t know, suggest one'],
             },
             {
               ask: 'What kind of problem is it?',
@@ -327,6 +327,7 @@ export const docsSections: DocsSection[] = [
             ['Training file', 'csv', 'train.csv. Use it to train your model.'],
             ['Test file', 'csv', 'test.csv. Use it to check your model at the end. Don’t train on it.'],
             ['Saved steps', 'joblib', 'pipeline.joblib. The exact preparation steps, for Python, to repeat on new data.'],
+            ['Trained model', 'joblib', 'model.joblib. The recommended model, already trained and ready to use in Python.'],
             ['Column list', 'json', 'schema.json. Every column, its type and its order.'],
             ['Report', 'report', 'Each decision, its reason, who made it, any warnings, and the model ranking.'],
           ]}
@@ -406,7 +407,7 @@ export const docsSections: DocsSection[] = [
     content: (
       <Faq
         items={[
-          ['What if I don’t know which column to predict?', 'Choose “unknown”. AI suggests three columns and you pick one.'],
+          ['What if I don’t know which column to predict?', 'Choose “I don’t know, suggest one”. AI suggests three columns and you pick one.'],
           ['How long does it take?', 'The default limit is 10 minutes. You can change it.'],
           [
             'Why does it want to drop my column?',
@@ -414,10 +415,13 @@ export const docsSections: DocsSection[] = [
           ],
           [
             'Do I get a trained model?',
-            'No. You get the prepared data, the preparation steps and a ranking, so you can train the model you choose.',
+            'Yes. You get the recommended model, ready to use in Python. You also get the prepared data and the ranking, so you can train a different one.',
           ],
           ['What happens if AI isn’t available?', 'Evindra uses the standard rules and your job still finishes.'],
-          ['Will I get the same result twice?', 'Yes. The same file with the same answers gives the same result.'],
+          [
+            'Will I get the same result twice?',
+            'The training and test rows stay the same for the same file and answers. With AI on, some choices and scores can differ a little, because AI may answer differently each time.',
+          ],
         ]}
       />
     ),

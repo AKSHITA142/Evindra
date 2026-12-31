@@ -28,6 +28,7 @@ export const sampleResults: Results = {
     { name: 'train.csv', about: '948 rows to train your model, scaled', variant: 'linear' },
     { name: 'test.csv', about: '238 rows for the final check, scaled', variant: 'linear' },
     { name: 'pipeline.joblib', about: 'The saved steps, for new data', variant: 'linear' },
+    { name: 'model.joblib', about: 'The best model, trained and ready to use' },
     { name: 'schema.json', about: 'Every column, its type and order' },
     { name: 'report.html', about: 'Every decision and its reason' },
   ],
