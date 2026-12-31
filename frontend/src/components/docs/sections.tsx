@@ -324,8 +324,8 @@ export const docsSections: DocsSection[] = [
       <>
         <FileList
           items={[
-            ['Training file', 'csv', 'train.csv. Use it to train your model.'],
-            ['Test file', 'csv', 'test.csv. Use it to check your model at the end. Don’t train on it.'],
+            ['Training file', 'csv', 'train_tree.csv for tree-based models, or train_linear.csv for linear ones. Use it to train your model.'],
+            ['Test file', 'csv', 'test_tree.csv or test_linear.csv. Use it to check your model at the end. Don’t train on it.'],
             ['Saved steps', 'joblib', 'pipeline.joblib. The exact preparation steps, for Python, to repeat on new data.'],
             ['Trained model', 'joblib', 'model.joblib. The recommended model, already trained and ready to use in Python.'],
             ['Column list', 'json', 'schema.json. Every column, its type and its order.'],

@@ -10,6 +10,7 @@ import { JobPage } from './pages/JobPage'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
 import { MessagePage } from './pages/MessagePage'
+import { SampleApprovalsPage } from './pages/SampleApprovalsPage'
 import { SampleResultsPage } from './pages/SampleResultsPage'
 import { SignupPage } from './pages/SignupPage'
 import { UploadPage } from './pages/UploadPage'
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/docs" element={<DocsPage />} />
         <Route path="/sample-results" element={<SampleResultsPage />} />
+        <Route path="/sample-approvals/:step?" element={<SampleApprovalsPage />} />
         <Route element={<GuestOnly />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
