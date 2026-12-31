@@ -105,6 +105,7 @@ export function PlanStep({ request, answer, onApprove, onBack }: Props) {
         )}
 
         <Section title="Columns" about="Untick a column to leave it out. Leave out anything you would not know yet when you make a prediction. Open a column to change how it is read.">
+          <MissedColumns columns={columns} plan={plan} onKeep={(name) => change({ exclude: plan.exclude.filter((other) => other !== name) })} />
           <ColumnList columns={columns} plan={plan} onChange={change} />
         </Section>
 
@@ -210,6 +211,32 @@ export function PlanStep({ request, answer, onApprove, onBack }: Props) {
         </button>
       </div>
     </form>
+  )
+}
+
+/** Useful columns that the user left out. The user decides. */
+function MissedColumns({ columns, plan, onKeep }: { columns: PlanRequest['columns']; plan: Plan; onKeep: (name: string) => void }) {
+  const missed = columns.filter(({ name, missed }) => missed && plan.exclude.includes(name) && name !== plan.key)
+  return (
+    <div role="status">
+      {missed.length > 0 && (
+        <ul className="mb-5 rounded-xl border border-problem/50 px-5">
+          {missed.map(({ name, missed }) => (
+            <li key={name} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-line py-4 not-last:border-b">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="font-medium break-words text-problem">You left out {name}, but it looks useful</p>
+                <p className="mt-0.5 text-sm text-pretty text-soft">
+                  {missed} Leave it out only if you won’t know it when you make a prediction.
+                </p>
+              </div>
+              <button type="button" onClick={() => onKeep(name)} className="silver-button cursor-pointer px-5 py-2">
+                Use {name.length > 24 ? 'this column' : name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

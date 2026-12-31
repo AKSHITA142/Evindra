@@ -79,6 +79,8 @@ export type PlanRequest = {
     values?: string[]
     /** Why the user should look at this column. */
     concern?: string
+    /** What leaving it out would cost. Only for columns that clearly help. */
+    missed?: string
   }[]
   spellings: { column: string; changes: { from: string; to: string }[] }[]
   impossible: { column: string; limit: string; count: number }[]

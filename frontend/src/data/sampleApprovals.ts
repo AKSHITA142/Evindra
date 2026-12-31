@@ -44,7 +44,7 @@ export function samplePlan(goal: Goal): PlanRequest {
     columns: [
       { name: 'loan_id', blank_percent: 0, concern: 'Every value is different, so it is an ID and holds no pattern.' },
       { name: 'age', blank_percent: 3 },
-      { name: 'income', blank_percent: 12 },
+      { name: 'income', blank_percent: 12, missed: `In a quick test, ${task === 'regression' ? 'the average error was 20% bigger' : 'the predictions were clearly worse'} without it.` },
       { name: 'loan_amount', blank_percent: 0 },
       { name: 'city', blank_percent: 0, values: ['Ahmedabad', 'Delhi', 'Jaipur', 'Mumbai', 'Pune', 'Rajkot', 'Surat'] },
       { name: 'employment_type', blank_percent: 2, values: ['Business', 'Freelance', 'Retired', 'Salaried', 'Self-employed'] },
