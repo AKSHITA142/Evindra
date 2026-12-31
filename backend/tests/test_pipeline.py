@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -138,6 +139,8 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
     assert [codes[value] for value in said["actual"]] == final["repaid"].tolist()
     report = dataset.client.get(f"{dataset.url}/files/report.html").text
     assert "Want to improve it further?" in report
+    explained = {name for row in re.findall(r"<tr><td>([\w., ]+)</td>", report) for name in row.split(", ")}
+    assert {name.removeprefix("other files/") for name in names} <= explained  # no file is left without a word about it
     assert "<strong>final_train.csv</strong>" in report and "<strong>final_test.csv</strong>" in report
 
     logs = dataset.client.get(f"{dataset.url}/logs").json()

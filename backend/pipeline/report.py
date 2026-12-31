@@ -46,6 +46,30 @@ def data_file(part, version, best):
     return FINAL[part] if version == best else f"{part}_{version}.csv"
 
 
+def file_guide(best, task):
+    """What each file is for. The results page has the same list, see FileGuide.tsx."""
+    other = "tree" if best == "linear" else "linear"
+    said = "The group that the model gives each test row." if task == "clustering" else "The real answer next to the model's answer, for each test row."
+    return (
+        (FINAL["train"], "Your data, cleaned and ready. A model learns from these rows.", "To train a model yourself"),
+        (FINAL["test"], "Rows that were kept aside. The model has never learned from them.", "To check your model once, at the end"),
+        ("model.joblib", "The best model, already trained.", "To make predictions in Python"),
+        ("test_predictions.csv", said, "To see how good the model is"),
+        ("report.html", "Everything that was done to your data, and why.", "To read or share the full story. It opens in your browser"),
+    ), (
+        (f"train_{other}.csv, test_{other}.csv", "The same rows, prepared for other types of model.", "To try another type of model"),
+        ("train.csv, test.csv", "The same rows, cleaned but with blanks still empty.", "To prepare the data in your own way"),
+        ("pipeline.joblib", "The saved preparation steps.", "To prepare new data in the same way"),
+        ("schema.json", "The list of columns, in order.", "To check that new data fits"),
+        ("ranking.csv, models.json", "The scores of the models that were compared.", "To compare the models"),
+        ("plan.json, decisions.json", "The plan you approved, and every choice with its reason.", "To look up a choice"),
+        ("quality.json", "The problems found in your file, such as blanks.", "To fix your original data"),
+        ("split.csv", "Which row went into training and which into testing.", "To repeat the same split"),
+        ("history.json", "What happened, with the time.", "To follow the steps"),
+        ("report.md", "The same report, as plain text.", "To paste it somewhere"),
+    )
+
+
 def write_report(result):
     """A plain-language report of boxes 2 and 3 and of Gate C."""
     ready, manifest, review = result.ready, result.manifest, result.review
@@ -71,8 +95,13 @@ def write_report(result):
             f"- To check at the end: **{FINAL['test']}**",
             f"- These two are made for your best model, {result.models['ranking'].model[0]}.",
             "- That model is already trained. It is in model.joblib.",
-            f"- You don't need the folder \"{OTHER_FOLDER}\" unless you want to try another type of model.",
+            "", "## What each file is for", "",
         ]
+        head = ["| File | What it gives you | When to use it |", "| --- | --- | --- |"]
+        main, others = file_guide(best_version(result), manifest["goal"]["task"])
+        lines += [*head, *("| " + " | ".join(row) + " |" for row in main), ""]
+        lines += [f"The folder \"{OTHER_FOLDER}\" is for checking or repeating the work. Most people never need it.", ""]
+        lines += [*head, *("| " + " | ".join(row) + " |" for row in others)]
     marked = [d for d in ready["decisions"] + result.models.get("decisions", []) if d["review"]]
     lines += ["", "## Review", "", "- Status: " + ("confirmed by the user" if review.get("confirmed") else "**not confirmed yet**")]
     lines.append(f"- Decisions made by the AI: {len(marked)}. They are marked in the tables below, with the reason.")
