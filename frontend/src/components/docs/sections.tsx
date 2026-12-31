@@ -101,8 +101,8 @@ export const docsSections: DocsSection[] = [
               answers: ['20%, or your own number'],
             },
             {
-              ask: 'Which kind of model will you use?',
-              why: 'Some models need the numbers prepared differently.',
+              ask: 'Do you already have a kind of model in mind?',
+              why: 'All suitable models are compared either way. The results also name the best one of the kind you pick.',
               answers: ['Linear', 'Tree-based', 'Not sure'],
             },
             {

@@ -4,6 +4,7 @@ import { plural } from '../../lib/jobs'
 import { metrics, needsPositive, type Metric } from '../../lib/metrics'
 import { CheckRow } from '../ui/CheckRow'
 import { Choices } from '../ui/Choices'
+import { ModelFamily } from '../ui/ModelFamily'
 import { SelectField } from '../ui/SelectField'
 import { TestSize } from '../ui/TestSize'
 import { ColumnList } from './ColumnList'
@@ -191,16 +192,7 @@ export function PlanStep({ request, answer, onApprove, onBack }: Props) {
               />
             )}
             {!grouping && (
-              <Choices
-                label="Which kind of model will you use?"
-                value={plan.model_family}
-                onChange={(model_family) => change({ model_family })}
-                options={[
-                  { value: 'unsure', label: 'Not sure' },
-                  { value: 'linear', label: 'Linear' },
-                  { value: 'tree', label: 'Tree-based' },
-                ]}
-              />
+              <ModelFamily value={plan.model_family} onChange={(model_family) => change({ model_family })} />
             )}
           </div>
         </Section>

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import type { ApiError } from '../../lib/api'
 import { saveIntake, startJob, type Intake, type Job, type Preview } from '../../lib/jobs'
 import { Choices } from '../ui/Choices'
+import { ModelFamily } from '../ui/ModelFamily'
 import { SelectField } from '../ui/SelectField'
 import { TestSize } from '../ui/TestSize'
 import { ColumnPicker } from './ColumnPicker'
@@ -234,16 +235,7 @@ export function AnswersForm({ job, preview }: Props) {
               </SelectField>
             )}
             <TestSize value={answers.test_size} onChange={(test_size) => change({ test_size })} />
-            <Choices
-              label="Which kind of model will you use?"
-              value={answers.model_family}
-              onChange={(model_family) => change({ model_family })}
-              options={[
-                { value: 'unsure', label: 'Not sure' },
-                { value: 'linear', label: 'Linear' },
-                { value: 'tree', label: 'Tree-based' },
-              ]}
-            />
+            <ModelFamily value={answers.model_family} onChange={(model_family) => change({ model_family })} />
             <SelectField
               label="How long may it take?"
               value={answers.time_limit_minutes}
