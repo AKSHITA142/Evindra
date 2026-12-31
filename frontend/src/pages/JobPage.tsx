@@ -185,14 +185,30 @@ function Answers({ intake }: { intake: Intake }) {
   return (
     <section className="mt-12">
       <h2 className="text-title">Your answers</h2>
-      <dl className="mt-4">
-        {rows.map(([question, answer]) => (
-          <div key={question} className="grid gap-x-6 border-line py-3 not-last:border-b sm:grid-cols-[12rem_1fr]">
-            <dt className="text-muted">{question}</dt>
-            <dd className="min-w-0 break-words whitespace-pre-line">{answer}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mt-4 overflow-hidden rounded-xl border border-line bg-panel">
+        <table className="w-full table-fixed text-left">
+          <thead className="bg-raised text-sm text-soft">
+            <tr>
+              <th scope="col" className="w-2/5 border-r border-line px-4 py-2.5 font-medium sm:w-[14rem] sm:px-5">
+                Question
+              </th>
+              <th scope="col" className="px-4 py-2.5 font-medium sm:px-5">
+                Your answer
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([question, answer]) => (
+              <tr key={question} className="border-t border-line align-top">
+                <th scope="row" className="border-r border-line px-4 py-3 font-normal text-muted sm:px-5">
+                  {question}
+                </th>
+                <td className="px-4 py-3 font-medium break-words whitespace-pre-line sm:px-5">{answer}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
