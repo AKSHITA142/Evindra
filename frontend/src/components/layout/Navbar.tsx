@@ -2,46 +2,67 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../../auth/AuthContext'
 import { ButtonLink } from '../ui/ButtonLink'
+import { PhoneMenu } from './PhoneMenu'
 
-const quietLink = 'cursor-pointer text-sm text-muted transition-colors hover:text-fg'
+const quietLink = 'cursor-pointer text-sm text-muted transition-colors hover:text-fg max-sm:hidden'
 
-function AccountLinks() {
+/** Wide screens show every link. Phones show the button, and the rest in a menu. */
+function NavLinks() {
   const { user, logOut } = useAuth()
   const { pathname } = useLocation()
 
   if (user) {
-    const onAccount = pathname === '/dashboard/account'
-    const onDashboard = pathname === '/dashboard'
-    // A phone has no room for all three. Log out is then on the account and dashboard pages.
-    const crowded = !onAccount && !onDashboard
     return (
       <>
-        {!onAccount && (
-          <Link to="/dashboard/account" className={quietLink}>
-            Account
-          </Link>
-        )}
-        <button type="button" onClick={() => void logOut()} className={`${quietLink} ${crowded ? 'max-sm:hidden' : ''}`}>
+        <Link to="/docs" className={quietLink}>
+          Docs
+        </Link>
+        <Link to="/dashboard/account" className={quietLink}>
+          Account
+        </Link>
+        <button type="button" onClick={() => void logOut()} className={quietLink}>
           Log out
         </button>
-        {!onDashboard && (
+        {pathname !== '/dashboard' && (
           <ButtonLink to="/dashboard" size="sm">
             Dashboard
           </ButtonLink>
         )}
+        <PhoneMenu
+          items={[
+            { label: 'Docs', to: '/docs' },
+            { label: 'Account', to: '/dashboard/account' },
+            { label: 'Log out', onClick: () => void logOut() },
+          ]}
+        />
       </>
     )
   }
+
   // The login and signup forms already link to each other.
-  if (pathname === '/login' || pathname === '/signup') return null
+  const onForm = pathname === '/login' || pathname === '/signup'
   return (
     <>
-      <Link to="/login" className={quietLink}>
-        Log in
+      <Link to="/docs" className={quietLink}>
+        Docs
       </Link>
-      <ButtonLink to="/signup" size="sm">
-        Get started
-      </ButtonLink>
+      {!onForm && (
+        <>
+          <Link to="/login" className={quietLink}>
+            Log in
+          </Link>
+          <ButtonLink to="/signup" size="sm">
+            Get started
+          </ButtonLink>
+        </>
+      )}
+      <PhoneMenu
+        items={[
+          { label: 'Docs', to: '/docs' },
+          { label: 'Sample results', to: '/sample-results' },
+          ...(onForm ? [] : [{ label: 'Log in', to: '/login' }]),
+        ]}
+      />
     </>
   )
 }
@@ -63,15 +84,12 @@ export function Navbar() {
         scrolled ? 'border-line bg-ink/80 backdrop-blur-lg' : 'border-transparent'
       }`}
     >
-      <div className="page flex h-17 items-center gap-5 sm:gap-7">
+      <div className="page flex h-17 items-center gap-3 sm:gap-7">
         <Link to="/" className="mr-auto flex items-center gap-2.5 text-lg font-semibold tracking-[-0.015em]">
           <img src="/logo.png" alt="" width={32} height={32} />
-          <span className="max-[359px]:sr-only">Evindra</span>
+          <span className="max-[339px]:sr-only">Evindra</span>
         </Link>
-        <Link to="/docs" className={`${quietLink} max-sm:hidden`}>
-          Docs
-        </Link>
-        <AccountLinks />
+        <NavLinks />
       </div>
     </nav>
   )
