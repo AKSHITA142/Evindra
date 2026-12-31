@@ -1,0 +1,182 @@
+"""The website together with the real pipeline, on a small file and without AI."""
+
+import io
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from app import pipeline
+from app.config import settings
+from app.main import app
+from app.models import Job, JobStatus
+
+CITIES = ["Pune", "Surat", "Delhi"]
+ROWS = [
+    f"L-{i},{20 + i * 7 % 45},{CITIES[i % 3]},{i * 37 % 100},{'Yes' if i * 37 % 100 + i % 9 > 52 else 'No'}"
+    for i in range(120)
+]
+CSV = "loan_id,age,city,income,repaid\n" + "\n".join(ROWS)
+ANSWERS = {
+    "learning": "supervised",
+    "target": "repaid",
+    "description": "Will the loan be repaid?",
+    "time_limit_minutes": 1,
+    "use_ai": False,
+}
+
+
+@pytest.fixture(autouse=True)
+def connected(tmp_path: Path, db: Session, monkeypatch: pytest.MonkeyPatch) -> list[Callable]:
+    """Jobs wait in this list until a test runs them."""
+    waiting: list[Callable] = []
+    monkeypatch.setattr(settings, "storage_dir", tmp_path)
+    monkeypatch.setattr(settings, "pipeline_enabled", True)
+    monkeypatch.setattr(pipeline, "SessionLocal", sessionmaker(db.get_bind(), expire_on_commit=False))
+    monkeypatch.setattr(pipeline.worker, "submit", lambda run, *a: waiting.append(lambda: run(*a)))
+    return waiting
+
+
+def sign_up(client: TestClient, name: str) -> TestClient:
+    body = {"username": name, "email": f"{name}@example.com", "password": "long-enough-1"}
+    assert client.post("/api/auth/register", json=body).status_code == 201
+    return client
+
+
+class Dataset:
+    def __init__(self, client: TestClient, db: Session, waiting: list[Callable]):
+        self.client, self.db, self.waiting = sign_up(client, "asha"), db, waiting
+        job = client.post("/api/jobs", files={"file": ("loans.csv", CSV)}).json()
+        self.id, self.url = job["id"], f"/api/jobs/{job['id']}"
+
+    def start(self, **answers) -> None:
+        assert self.client.put(f"{self.url}/intake", json=ANSWERS | answers).status_code == 200
+        assert self.client.post(f"{self.url}/start").json()["status"] == "submitted"
+
+    def work(self) -> dict:
+        while self.waiting:
+            self.waiting.pop(0)()
+        self.db.expire_all()
+        return self.client.get(self.url).json()
+
+    def question(self) -> dict:
+        return self.client.get(f"{self.url}/question").json()
+
+    def answer(self, answer: dict, question_id: str | None = None):
+        body = {"question_id": question_id or self.question()["id"], "answer": answer}
+        return self.client.post(f"{self.url}/answer", json=body)
+
+
+@pytest.fixture
+def dataset(client: TestClient, db: Session, connected: list[Callable]) -> Dataset:
+    return Dataset(client, db, connected)
+
+
+def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
+    dataset.start()
+    assert dataset.client.get(f"{dataset.url}/question").status_code == 409
+    assert dataset.work()["status"] == "awaiting_input"
+
+    goal = dataset.question()
+    assert (goal["kind"], goal["data"]["suggested"]["target"]) == ("goal", "repaid")
+    assert dataset.answer({"task": "classification"}).status_code == 422
+    assert dataset.answer(goal["data"]["suggested"]).json()["status"] == "submitted"
+    assert dataset.answer(goal["data"]["suggested"], goal["id"]).status_code == 409
+    dataset.work()
+
+    plan = dataset.question()
+    assert plan["data"]["labels"] and plan["data"]["suggested"]["strategy"] == "stratified"
+    everything = [column["name"] for column in plan["data"]["columns"]]
+    dataset.answer(plan["data"]["suggested"] | {"exclude": everything})
+    dataset.work()
+    again = dataset.question()
+    assert again["kind"] == "plan" and "at least one feature" in again["error"]
+    assert dataset.answer(plan["data"]["suggested"], plan["id"]).status_code == 409
+    dataset.answer(plan["data"]["suggested"])
+    dataset.work()
+
+    review = dataset.question()
+    results = review["data"]["results"]
+    assert review["kind"] == "review" and results["ranking"]["models"]
+    assert results["train_rows"] + results["test_rows"] == 120
+    assert dataset.client.get(f"{dataset.url}/results").status_code == 409
+    assert dataset.client.get(f"{dataset.url}/files/test_tree.csv").status_code == 404
+
+    dataset.answer({"action": "run", "choices": {"columns|city": "leave_out"}})
+    dataset.work()
+    changed = dataset.question()["data"]
+    assert changed["can_undo"] and changed["rounds"][0]["changes"][0]["column"] == "city"
+    dataset.answer({"action": "undo"})
+    dataset.work()
+    assert dataset.question()["data"]["rounds"] == []
+
+    dataset.answer({"action": "confirm"})
+    assert dataset.work()["status"] == "done"
+    done = dataset.client.get(f"{dataset.url}/results").json()["results"]
+    for file in done["files"]:
+        assert dataset.client.get(f"{dataset.url}/files/{file['name']}").status_code == 200
+    archive = dataset.client.get(f"{dataset.url}/files/evindra-results.zip")
+    assert "report.html" in zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
+    assert dataset.client.get(f"{dataset.url}/files/..%2Fraw.csv").status_code == 404
+    assert dataset.client.get(f"{dataset.url}/files/raw.csv").status_code == 404
+
+    other = sign_up(TestClient(app), "ravi")
+    for path in ("results", "question", "files/train.csv"):
+        assert other.get(f"{dataset.url}/{path}").status_code == 404
+    assert other.post(f"{dataset.url}/retry").status_code == 404
+    body = {"question_id": "x", "answer": {}}
+    assert other.post(f"{dataset.url}/answer", json=body).status_code == 404
+
+    assert dataset.client.delete(dataset.url).status_code == 204
+    assert not [path for path in tmp_path.rglob("*") if path.is_file()]
+
+
+def test_a_crash_is_shown_without_details_and_can_be_retried(
+    dataset: Dataset, monkeypatch: pytest.MonkeyPatch
+):
+    dataset.start()
+    real = pipeline.sys.executable
+    monkeypatch.setattr(pipeline.sys, "executable", "/bin/false")
+    failed = dataset.work()
+    assert (failed["status"], failed["message"]) == ("failed", pipeline.WENT_WRONG)
+    monkeypatch.setattr(pipeline.sys, "executable", real)
+    assert dataset.client.post(f"{dataset.url}/retry").json()["status"] == "submitted"
+    assert dataset.client.post(f"{dataset.url}/retry").status_code == 409
+    assert dataset.work()["status"] == "awaiting_input"
+
+
+def test_interrupted_jobs_continue_at_the_next_start(dataset: Dataset):
+    dataset.start()
+    dataset.waiting.clear()
+    dataset.db.get(Job, dataset.id).status = JobStatus.RANKING
+    dataset.db.commit()
+    pipeline.queue_waiting_jobs()
+    assert dataset.work()["status"] == "awaiting_input"
+    pipeline.queue_waiting_jobs()
+    assert dataset.waiting == []  # it waits for the user now
+
+
+@pytest.mark.parametrize("whole_account", [False, True])
+def test_deleting_stops_the_run(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, whole_account: bool
+):
+    dataset.start()
+    change = pipeline.change
+
+    def delete_first(job_id: str, **values) -> bool:
+        monkeypatch.setattr(pipeline, "change", change)
+        assert job_id in pipeline.running
+        if whole_account:
+            body = {"password": "long-enough-1"}
+            assert dataset.client.post("/api/auth/delete-account", json=body).status_code == 204
+        else:
+            assert dataset.client.delete(dataset.url).status_code == 204
+        return change(job_id, **values)
+
+    monkeypatch.setattr(pipeline, "change", delete_first)
+    dataset.waiting.pop(0)()
+    assert pipeline.running == {}
+    assert not [path for path in tmp_path.rglob("*") if path.is_file()]

@@ -35,28 +35,19 @@ TEST_DATABASE_URL=postgresql://... .venv/bin/pytest
 A CSV sent to `POST /api/jobs` is checked, then kept unchanged in `storage/{user_id}/{job_id}/raw.csv`.
 The user's answers are saved with `PUT /api/jobs/{id}/intake`, and `POST /api/jobs/{id}/start` hands the job over.
 
-## Connecting the pipeline
+## The data pipeline
 
-The data pipeline is built separately. It needs one function:
+The pipeline is in `pipeline/`. It also runs without the website: `.venv/bin/python -m pipeline.main`.
 
-```python
-from app.pipeline import PipelineJob, Update
+The website runs it in short steps (`app/pipeline.py`). Each step is a process of its own that works up to the
+next question for the user, saves everything in `storage/{user_id}/{job_id}/work/` and ends (`pipeline/web.py`).
 
-def run(job: PipelineJob, update: Update) -> None:
-    update("cleaning", progress=30, message="Removing repeated rows")
-    # read job.csv_path with job.encoding and job.delimiter
-    # use the answers in job.intake
-    # write train.csv, test.csv and the rest into job.output_dir
-```
+- `GET /api/jobs/{id}/question` returns the open question, and `POST /api/jobs/{id}/answer` starts the next step.
+- After the user confirms the results, `GET /api/jobs/{id}/results` and `/api/jobs/{id}/files/{name}` are open.
+- Jobs run one at a time. A job that was interrupted continues from its last question when the server starts.
+- `POST /api/jobs/{id}/retry` runs a failed step again.
+- `PIPELINE_ENABLED=false` in `.env` lets new jobs wait.
 
-Install the pipeline in this virtual environment, then name its function in `.env` and restart:
+AI needs `OPENAI_API_KEY` in `.env`. Without it, the pipeline uses its own rules.
 
-```bash
-PIPELINE=evindra_pipeline.main:run
-```
-
-- Returning marks the job `done`. Raising an exception marks it `failed`.
-- Allowed statuses are in `JobStatus` (`app/models.py`). The answers are in `Intake` (`app/schemas.py`).
-- Jobs run one at a time. Jobs submitted before the pipeline was connected start at the next restart.
-- Not built yet: pausing for the user's approval (`awaiting_input`), downloading results, and
-  restarting a job that was running when the server stopped.
+On a Mac, XGBoost needs `brew install libomp`. Without it, one model fewer is compared.
