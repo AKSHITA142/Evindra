@@ -17,6 +17,7 @@ from . import settings
 from .chatgpt import ai_object
 from .decisions import DECISION_CACHE, SMALL_TRAIN, number_shape
 from .helpers import record, short
+from .improve import next_steps
 from .models import (
     GROUPINGS, LOWER_IS_BETTER, Learner, MIN_RECALL, MODELS, MODEL_NAMES, ReadyModel, baseline_scores,
     clearly_better, likely_positive, prepare_folds, sample_train, score_all, signed,
@@ -31,6 +32,7 @@ class Arena:
     def __init__(self, folds, task, positive, stop_at):
         self.folds, self.task, self.positive, self.stop_at = folds, task, positive, stop_at
         self.waited = 0.0  # Seconds spent waiting for the AI
+        self.runs = []  # Everything that was tried
         parts = []
         for f in folds:
             X, X_new = f["linear"]
@@ -56,7 +58,9 @@ class Arena:
             used = time.monotonic() - start
             if i + 1 < len(self.folds) and time.monotonic() + used * (len(self.folds) - i - 1) > self.stop_at:
                 raise TimeoutError("not enough time left")
-        return {"model": name, "params": dict(params), "scores": self.collect(new), "train_scores": self.collect(old), "seconds": float(np.mean(seconds)), "tuned_by": None}
+        row = {"model": name, "params": dict(params), "scores": self.collect(new), "train_scores": self.collect(old), "seconds": float(np.mean(seconds)), "tuned_by": None}
+        self.runs.append(row)
+        return row
 
     def concern(self, row, metric):
         """Recall and precision can be perfect for a useless model. Such a model must not win."""
@@ -532,8 +536,10 @@ def recommend_models(result, ask_user=True, settled=None, on_better=None):
             for i, (r, t) in enumerate(zip(top, tests))
         ]
     )
+    winner = top[0]["model"]
+    improve = next_steps(winner, top[0]["params"], [r["params"] for r in arena.runs if r["model"] == winner], tuning_ranges(winner, len(take), task, log_target), beats)
     result.models = {
-        "metric": metric, "recommended_metric": settled["recommended_metric"] if settled else suggested, "start_values": list(standard), "fold_scores": top[0]["scores"][metric], "positive": labels[positive] if positive is not None else None,
+        "improve": improve, "metric": metric, "recommended_metric": settled["recommended_metric"] if settled else suggested, "start_values": list(standard), "fold_scores": top[0]["scores"][metric], "positive": labels[positive] if positive is not None else None,
         "ranking": ranking, "baseline_cv": average({"scores": arena.baseline}, metric), "baseline_test": base_test.get(metric),
         "clustering": task == "clustering", "beats_baseline": beats, "reading": reading, "errors": errors, "notes": notes, "skipped": {MODEL_NAMES[k]: v for k, v in skipped.items()},
         "decisions": records, "test_scores": tests[0], "predictions": predictions, "folds": len(folds), "cv_rows": len(take),

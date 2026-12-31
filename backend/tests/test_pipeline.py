@@ -121,6 +121,12 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
         assert dataset.client.get(f"{dataset.url}/files/{file['name']}").status_code == 200
     archive = dataset.client.get(f"{dataset.url}/files/evindra-results.zip")
     assert "report.html" in zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
+    report = dataset.client.get(f"{dataset.url}/files/report.html").text
+    assert "Want to improve it further?" in report
+
+    improve = done["improve"]
+    assert improve["model"] == done["ranking"]["models"][0]["name"]
+    assert improve["settings"] and all(setting["next"] for setting in improve["settings"])
     assert dataset.client.get(f"{dataset.url}/files/..%2Fraw.csv").status_code == 404
     assert dataset.client.get(f"{dataset.url}/files/raw.csv").status_code == 404
 

@@ -67,6 +67,7 @@ def write_report(result):
         for title, items in (("What this means", m["reading"]), ("Where it is wrong", m["errors"]), ("Not compared", [f"{k}: {v}" for k, v in m["skipped"].items()]), ("Model notes", m["notes"])):
             if items:
                 lines += ["### " + title, "", *("- " + clean(v) for v in items), ""]
+        lines += improve_lines(m["improve"], clean) if m.get("improve") else []  # Older runs have none.
         lines += ["### Model decisions", "", "| Step | Item | Chosen | Decided by | Reason |", "| --- | --- | --- | --- | --- |"]
         for d in m["decisions"]:
             lines.append("| " + " | ".join(clean(v) for v in (d["step"], d["item"], d["chosen"], seen if d["review"] else d["decided_by"], d["reason"])) + " |")
@@ -92,6 +93,18 @@ def write_report(result):
         lines += ["", f"## What the {name}-ready version learned", ""]
         lines += ["- " + clean(text) for _, step in v["pipeline"].steps for text in step.describe()]
     return "\n".join(lines) + "\n"
+
+
+def improve_lines(more, clean):
+    """The ranges that a user can try next with the winning model."""
+    return [
+        "### Want to improve it further?", "",
+        f"These are the settings of {more['model']}. If you want to change a value, try it inside the range below. It may improve the model, but the gain can be small.", "",
+        "| Setting | What it does | Best so far | Recommended range |", "| --- | --- | --- | --- |",
+        *(f"| {s['label']} | {clean(s['about'])} | {s['best']} | {s['next']}{'' if s['tested'] else ' (not tested yet)'} |" for s in more["settings"]), "",
+        *("- " + clean(t) for t in more["tips"]),
+        f"- Compare settings with {more['file']} only. Use the test file once, at the very end. Otherwise the score looks better than it is.", "",
+    ]
 
 
 def report_page(text):

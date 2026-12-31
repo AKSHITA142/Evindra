@@ -706,7 +706,7 @@ def describe(state):
             {"name": name, "about": about.format(train=f"{manifest['train_rows']:,}", test=f"{manifest['test_rows']:,}"), **({"variant": kind} if kind else {})}
             for name, about, kind in FILES
         ],
-        "best_kind": version, "decisions": decisions, "warnings": list(dict.fromkeys(plain(n, names) for n in notes)),
+        "best_kind": version, "improve": models.get("improve"), "decisions": decisions, "warnings": list(dict.fromkeys(plain(n, names) for n in notes)),
         "errors": [] if clustering else [plain(e, names) for e in models["errors"]],
     }
     if clustering:
