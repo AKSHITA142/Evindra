@@ -13,11 +13,11 @@ try:
 except Exception:
     xgboost = None
 
-from . import settings
+from . import live, settings
 from .chatgpt import ai_object
 from .decisions import DECISION_CACHE, SMALL_TRAIN, number_shape
 from .helpers import record, short
-from .improve import next_steps
+from .improve import WORDS, next_steps, show
 from .models import (
     GROUPINGS, LOWER_IS_BETTER, Learner, MIN_RECALL, MODELS, MODEL_NAMES, ReadyModel, baseline_scores,
     clearly_better, likely_positive, prepare_folds, sample_train, score_all, signed,
@@ -144,9 +144,18 @@ def random_settings(ranges, rng):
     return out
 
 
+def in_words(params):
+    return ", ".join(f"{WORDS[k][0]} {show(v)}" for k, v in params.items())
+
+
 def ask_settings(generate, payload):
     key = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if key not in DECISION_CACHE:
+        best = (min if payload["better"] == "lower" else max)(payload["tried"], key=lambda t: t["score"])
+        live.show(
+            "ai", f"AI is thinking about better settings for {payload['model']}",
+            f"Best {payload['metric']} so far: {figure(best['score'])} on new rows, {figure(best['train_score'])} on rows it has seen. Settings: {in_words(best['settings'])}.",
+        )
         out = ai_object(
             generate,
             "You tune one model. tried holds cross-validation results on train. Compare train_score with score: a large "
@@ -193,8 +202,10 @@ def tune(arena, row, metric, goal, ranges, facts, generate, notes, log):
                     notes.append(f"{refused} AI settings for {MODEL_NAMES[name]} were outside the allowed ranges and were not used.")
                 if not proposals:
                     raise ValueError("No usable settings")
+                live.show("ai", f"AI suggests {len(proposals)} {'setting' if len(proposals) == 1 else 'settings'} to test for {MODEL_NAMES[name]}", answer["reason"])
             except Exception as exc:
                 notes.append(f"AI tuning unavailable for {MODEL_NAMES[name]} ({type(exc).__name__}). A small random search was used.")
+                live.show("default", "AI could not suggest settings", "Random settings are tested instead.")
                 source, proposals = "random search", []
         if source != "AI":
             proposals = [random_settings(ranges, rng) for _ in range(4)]
@@ -208,6 +219,7 @@ def tune(arena, row, metric, goal, ranges, facts, generate, notes, log):
                 new = arena.run(name, params)
             except TimeoutError:
                 notes.append(f"Time limit reached while tuning {MODEL_NAMES[name]}.")
+                live.show("models", f"The time for testing {MODEL_NAMES[name]} is used up")
                 break
             except Exception as exc:
                 notes.append(f"One setting of {MODEL_NAMES[name]} failed ({type(exc).__name__}).")
@@ -217,7 +229,13 @@ def tune(arena, row, metric, goal, ranges, facts, generate, notes, log):
             d = d[np.isfinite(d)]
             # A tiny gain in one lucky fold is not an improvement.
             steady = len(d) > 1 and d.mean() > 1e-9 and d.mean() >= d.std(ddof=1) / math.sqrt(len(d)) and (d > 0).mean() > 0.5
-            if steady and not arena.concern(new, metric):
+            better = steady and not arena.concern(new, metric)
+            live.show(
+                "models", f"Tested {MODEL_NAMES[name]} with {in_words(p)}",
+                f"{metric} is {figure(average(new, metric))}, and the best before was {figure(average(best, metric))}. "
+                + ("This is better, so it is kept." if better else "This is not clearly better, so it is not used."),
+            )
+            if better:
                 best = {**new, "tuned_by": source, "why": reason}
         else:
             continue
@@ -423,6 +441,8 @@ def recommend_models(result, ask_user=True, settled=None, on_better=None):
     if balance:
         log("class weights", "all", "balanced", f"The classes are uneven ({imbalance:.1f} to 1) and {metric} cares about the rare class.", "rule")
 
+    live.show("models", f"Comparing {len(starts)} models: {', '.join(MODEL_NAMES[n] for n, _ in starts)}", "Each one learns from a part of the training rows and is tested on the rest. The test set stays locked.")
+
     # 3 · Rank with cross-validation on train
     take = sample_train(rows, columns, y, keys, plan, task)
     begin = time.monotonic()
@@ -447,8 +467,11 @@ def recommend_models(result, ask_user=True, settled=None, on_better=None):
         found = [r for r in found if math.isfinite(average(r, metric))]
         if found:
             board.append(arena.rank(found, metric)[0])
+            live.show("models", f"{MODEL_NAMES[name]}: {metric} {figure(average(board[-1], metric))}", f"{'Shuffled data' if task == 'clustering' else 'Simple guessing'} gets {figure(average({'scores': arena.baseline}, metric))}. {'Lower' if metric in LOWER_IS_BETTER else 'Higher'} is better.")
         elif name not in skipped:
             skipped[name] = f"{metric} could not be measured"
+        if name in skipped:
+            live.show("models", f"{MODEL_NAMES[name]} was not compared", f"Reason: {skipped[name]}.")
     if not board:
         raise ValueError("No model could be compared. " + "; ".join(f"{MODEL_NAMES[n]}: {w}" for n, w in skipped.items()))
 
@@ -474,6 +497,7 @@ def recommend_models(result, ask_user=True, settled=None, on_better=None):
         if arena.concern(row, metric):
             notes.append(f"{MODEL_NAMES[row['model']]} is ranked last because {arena.concern(row, metric)}.")
     top = board[:5]
+    live.show("models", f"{MODEL_NAMES[top[0]['model']]} is in front", f"The order is {', '.join(MODEL_NAMES[r['model']] for r in top)}. The first two are improved next." if len(top) > 1 else "")
     log("ranking", "top 5", [r["model"] for r in top], f"Best average {metric} over {len(folds)} folds of train.", "rule")
 
     # 4 · Tune the best two inside the predefined ranges
@@ -486,6 +510,7 @@ def recommend_models(result, ask_user=True, settled=None, on_better=None):
         ranges = tuning_ranges(row["model"], len(take), task, log_target)
         top[i] = tune(arena, row, metric, goal, ranges, facts, result.advisor, notes, log)
     top = arena.rank(top, metric)
+    live.show("models", f"{MODEL_NAMES[top[0]['model']]} is the best model", f"{metric} is {figure(average(top[0], metric))}. It is now checked once on the locked test set.")
 
     # 5 · Fit on all of train, then use the test set once
     print("Final check on the test set, once…")
@@ -505,6 +530,7 @@ def recommend_models(result, ask_user=True, settled=None, on_better=None):
     base_test = baseline_scores(task, X, y, X_new, y_test, positive)
     pred = learners[0].predict(X_new)
     beats, reading = read_result(arena, top, metric, tests, base_test, notes)
+    live.show("models", "Final check finished", " ".join(reading))
     if rows < SMALL_TRAIN:
         reading.append(f"Only {rows} train rows. The order of the models is mostly luck, so collect more data before you rely on it.")
     if task != "clustering" and len(y_test) < 100:

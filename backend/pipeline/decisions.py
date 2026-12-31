@@ -11,7 +11,7 @@ import pandas as pd
 from scipy.stats import chi2, chi2_contingency, f_oneway
 from sklearn.feature_selection import f_classif, f_regression, mutual_info_classif, mutual_info_regression
 
-from . import settings
+from . import live, settings
 from .chatgpt import ai_object
 from .helpers import short
 from .splitting import leakage_alerts
@@ -274,6 +274,7 @@ class Decisions:
                 "review": by == "AI",
             }
         )
+        live.decided(step, column, chosen, reason, by, confidence)
 
     def ask_ai(self, step, waiting):
         """One batched call for all open columns of a step. Returns only valid, confident answers."""
@@ -293,7 +294,9 @@ class Decisions:
             if key not in DECISION_CACHE:
                 if time.monotonic() > self.stop_at:
                     self.notes.append(f"AI time limit reached. Rule defaults used for {step}.")
+                    live.show("default", "The time for AI is used up", "The safe defaults are used for the rest.")
                     break
+                live.asked(step, {n: waiting[n] for n in part})
                 try:
                     out = ai_object(
                         self.generate,
@@ -308,6 +311,7 @@ class Decisions:
                     DECISION_CACHE[key] = out["decisions"]
                 except Exception as exc:
                     self.notes.append(f"AI unavailable for {step} ({type(exc).__name__}). Rule defaults used.")
+                    live.show("default", "AI could not answer this", "The safe defaults are used instead.")
                     continue
             for item in DECISION_CACHE[key]:
                 if not isinstance(item, dict) or not isinstance(item.get("column"), str) or item["column"] not in part:

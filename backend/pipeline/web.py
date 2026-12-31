@@ -9,6 +9,7 @@ question, writes the answer into the folder and starts the next run. Files in th
     answer.json    the answer to the open question, written by the website
     question.json  the open question
     results.json   the confirmed results
+    log.jsonl      the live log, one line for each thing that happened
     state.pkl      everything that the next run needs
 
 Progress goes to the standard output, one JSON object per line. The last line has "end".
@@ -30,7 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import settings
+from . import live, settings
 from .advice import column_advice, suggest_goal
 from .chatgpt import CHATGPT, chatgpt_generate, connect_chatgpt, load_settings
 from .cleaning import apply_merges, coerce_feature, prepare, repeated_rows, spelling_suggestions
@@ -238,7 +239,16 @@ def start(state, job, folder, say, tell):
         statement = f"{statement} Predict {target}.".strip()
     elif mode == "unsupervised" and not statement:
         statement = "Find groups of rows that are alike."
+    if generate:
+        live.show("ai", "AI is reading your goal and column names", f"The goal is: {statement or 'not written yet'}")
+    elif intake["use_ai"]:
+        live.show("default", "AI can’t be reached right now", "Evindra uses its own rules instead.")
     advice = suggest_goal(schema, statement, mode, generate, {n: int(data[n].nunique()) for n in schema})
+    by = "ai" if advice["source"] == "ChatGPT" else "rule"
+    for pick in advice["targets"]:
+        live.show(by, f"{'AI' if by == 'ai' else 'Rule'} suggests predicting {pick['column']}", pick["reason"])
+    if by == "ai":
+        live.show("ai", "AI understood your data like this", advice["brief"])
     record(state["events"], "goal suggestions", mode=mode, statement=statement, **advice)
     if mode != "unsupervised":
         target = target or next((t["column"] for t in advice["targets"]), None)
@@ -315,6 +325,13 @@ def after_goal(state, answer, generate, say):
     if set(warnings) - set(state["shown"]):
         return ask_goal(state, state["goal_answer"], warnings, "Read the note below the column. Approve again if the goal is right.")
     record(events, "gate A", choice="yes", review=asdict(goal))
+    live.show("user", "You approved the goal", f"Predict {target}." if target else "Find groups of rows that are alike.")
+    if counts["empty_rows_removed"] + counts["duplicates_removed"]:
+        live.show("rule", f"Removed {counts['empty_rows_removed'] + counts['duplicates_removed']:,} empty or exactly repeated rows")
+    if counts["missing_target_removed"]:
+        live.show("rule", f"Removed {counts['missing_target_removed']:,} rows without a value in {target}", "A model can’t learn from rows without the answer.")
+    if counts["mostly_empty_columns_removed"]:
+        live.show("rule", f"Removed {live.listed(counts['mostly_empty_columns_removed'])}", "More than 60% of the values are empty.")
 
     kinds = kinds_after_cleaning(schema, base)
     raw = quality_report(data, goal, kinds)
@@ -324,11 +341,26 @@ def after_goal(state, answer, generate, say):
     raw["disputed_records"] = label_conflicts(base, goal, kinds)
     if generate:
         say("profiling", 30, "AI is thinking about your columns")
+        live.show("ai", "AI is checking what each column means", f"Looking at {live.listed(n for n in base if n != target)}. It looks for values that can’t be true and for columns that give the answer away.")
     advice = column_advice({n: kinds[n] for n in base}, goal, generate)
+    show_advice(advice)
     record(events, "column advice", **advice)
     state.update(goal=goal, base=base, counts=counts, raw=raw, advice=advice, kinds=kinds)
     state["plan_page"] = plan_page(state, generate)
     return ask_plan(state, state["plan_page"]["suggested"])
+
+
+def show_advice(advice):
+    fine = [n for n, note in advice["notes"].items() if note["risk"] == "low"]
+    for n, note in advice["notes"].items():
+        if n not in fine:
+            live.show("ai", f"{n}: AI says please check this column", f"{note['meaning']} {note['why']}")
+        if note["rule"]:
+            live.show("ai", f"{n}: AI suggests a limit", f"Values must be {limit_text(note['rule'])}.")
+    if fine:
+        live.show("ai", f"{live.listed(fine)}: AI found no problem")
+    if advice["warnings"]:
+        live.show("default", "AI could not check every column", "Look at the columns with care.")
 
 
 # Gate B
@@ -390,7 +422,10 @@ def plan_page(state, generate):
         labels = [str(v) for v in base[target].unique()]
         if len(labels) != 2:
             labels, metrics = [], tuple(m for m in metrics if m not in BINARY_METRICS)
+    if generate:
+        live.show("ai", "AI is thinking about which score fits your goal", f"It can choose from {', '.join(METRIC_NAMES[m] for m in metrics)}.")
     usual = state["metric_advice"] = suggest_metric(goal, raw, "equal", metrics, generate)
+    live.show("ai" if usual["source"] == "ChatGPT" else "rule", f"Recommended score: {METRIC_NAMES[usual['metric']]}", usual["reason"])
     worse = intake["worse_mistake"] if labels else "none"
     first = usual if worse == "none" else suggest_metric(goal, raw, COSTS[worse], metrics, None)
 
@@ -502,12 +537,18 @@ def after_plan(state, answer, generate, say):
         return plan_problem(state, exc)
     chosen = answer["metric"]
     advice = state["metric_advice"] if plan.cost == "equal" else suggest_metric(goal, raw, plan.cost, page["metrics"], None)
+    live.show("user", "You approved the plan", f"{METRIC_NAMES[chosen]} ranks the models, and {plan.test_fraction:.0%} of the rows are kept for the final check.")
     reason = ""
     if chosen != advice["metric"]:
+        names = METRIC_NAMES[chosen], METRIC_NAMES[advice["metric"]]
+        if generate:
+            live.show("ai", "AI is checking your score", f"You chose {names[0]}. The recommended score is {names[1]}.")
         try:
             reason = better_metric(goal, raw, plan.cost, chosen, advice["metric"], generate)
         except Exception:  # The AI gave no usable answer, so the user's choice stays.
-            pass
+            live.show("default", "AI could not check this", "Your choice stays.")
+        else:
+            live.show("ai" if generate else "rule", f"{names[1]} fits better than {names[0]}" if reason else f"{names[0]} stays", reason or "Nothing speaks against your choice.")
     state["choice"] = {**advice, "user_choice": chosen, "concern": reason}
     if reason:
         return "score", {"chosen": chosen, "recommended": advice["metric"], "reason": plain(reason, state["base"])}, None
@@ -546,6 +587,8 @@ def follow_plan(state, metric, generate, say):
 def after_columns(state, answer, generate, say):
     result = state["result"]
     say("fitting", 55, "Preparing your data")
+    accepted = answer["accepted"]
+    live.show("user", f"You added {live.listed(accepted)}" if accepted else "You added no new columns")
     choices = {e["name"]: {"new feature": "add" if e["name"] in answer["accepted"] else "skip"} for e, _ in result.ready["ideas"]}
     try:
         prepare_features(result, choices, False, previous=result.ready)
@@ -556,6 +599,10 @@ def after_columns(state, answer, generate, say):
 
 def compare(state, say, settled=None):
     result = state["result"]
+    if not settled:
+        for (step, column), value in used_values(result).items():
+            if step == "blanks" and ("blank becomes" in value or "blanks become" in value):
+                live.show("rule", f"{column}: {value[0].lower()}{value[1:].rstrip('.')}", "This exact value was learned from the training rows only.")
     say("ranking", 60, "Comparing models. This is the longest step.")
 
     def on_better(metric, suggested, why):
@@ -575,6 +622,8 @@ def compare(state, say, settled=None):
 def after_score(state, answer, generate, say):
     """Before the split this is about the answers. Later it is about the models that both scores pick."""
     better = state.pop("better", None)
+    asked = better or {"chosen": state["choice"]["user_choice"], "recommended": state["choice"]["metric"]}
+    live.show("user", f"You chose {METRIC_NAMES[asked['recommended' if answer['use'] == 'recommended' else 'chosen']]}")
     if better is None:
         choice = state["choice"]
         return follow_plan(state, choice["metric"] if answer["use"] == "recommended" else choice["user_choice"], generate, say)
@@ -600,12 +649,16 @@ def after_review(state, answer, generate, say):
     if answer["action"] == "undo":
         if not state["earlier"]:
             return ask_review(state, "There is nothing to undo.")
+        live.show("user", "You undid the last changes")
         result.ready, result.models, result.review = state["earlier"].pop()
         state["rounds"].pop()
         return ask_review(state)
     say("ranking", 60, "Running again with your changes")
     items = {(d["step"], d["column"]): d for d in review_items(result)}
     changes = {tuple(key.split("|", 1)): value for key, value in answer["choices"].items()}
+    for key, value in changes.items():
+        if key in items and value in items[key]["options"] and value != items[key]["chosen"]:
+            live.show("user", f"You changed {label(*key)}", f"{word(key[0], value)}.")
     before = result.ready, result.models, result.review
     try:
         made = apply_changes(result, changes)
@@ -722,6 +775,7 @@ def describe(state):
 def finish(state, folder, output, say):
     """The user confirmed the results, so save the files."""
     result = state["result"]
+    live.show("user", "You confirmed the results")
     say("reporting", 92, "Writing your files and the report")
     result.review = {"changes": result.review.get("changes", []), "confirmed": True}
     record(result.manifest["history"], "gate C", choice="yes", review={"changes": len(result.review["changes"])})
@@ -759,6 +813,7 @@ def step(folder, say, tell):
         if answer.get("question_id") != question["id"]:  # Stopped before the question was shown.
             save(folder / "question.json", lambda path: write_json(path, question))
             return "question"
+        live.start(folder / "log.jsonl", state.setdefault("told", {}), job["columns"], word, label, plain)
         settings.DAY_FIRST = state["day_first"]
         settings.AI_SECONDS, settings.MODEL_SECONDS = state["seconds"]
         DECISION_CACHE.update(state["cache"])
@@ -770,6 +825,7 @@ def step(folder, say, tell):
         kind, data, error = ANSWERS[question["kind"]](state, answer["answer"], connect(state, tell), say)
     else:
         state = {}
+        live.start(folder / "log.jsonl", state.setdefault("told", {}), job["columns"], word, label, plain)
         kind, data, error = start(state, job, folder, say, tell)
     state["question"] = {"id": uuid.uuid4().hex, "kind": kind, "data": data, "error": error}
     state["cache"] = dict(DECISION_CACHE)
@@ -800,17 +856,22 @@ def main(folder):
         out.flush()
 
     def say(status, progress, message):
+        live.show("step", message.rstrip("."))
         send(status=status, progress=progress, message=message)
 
     def tell(text):
         print(text, file=sys.stderr)
 
     try:
-        send(end=step(Path(folder), say, tell))
+        end = step(Path(folder), say, tell)
+        live.show("step", "Your files are ready" if end == "done" else "Waiting for your answer")
+        send(end=end)
     except Stop as exc:
+        live.show("step", "Stopped", str(exc))
         send(end="failed", message=str(exc))
     except Exception:
         traceback.print_exc()
+        live.show("step", "Something went wrong here", "Your file and answers are still here.")
         sys.exit(1)
 
 

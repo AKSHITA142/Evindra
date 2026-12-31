@@ -12,7 +12,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 
-from . import settings
+from . import live, settings
 from .chatgpt import ai_object
 from .decisions import (
     Decisions, SMALL_TRAIN, as_codes, column_facts, few_values, leak_check, number_shape,
@@ -451,6 +451,7 @@ def suggest_features(goal, facts, generate, notes):
     numbers = [n for n, f in facts.items() if f["group"] == "number" and f["missing"] <= 0.60 and not few_values(f)]
     if not generate or len(numbers) < 2:
         return []
+    live.show("ai", "AI is looking for useful new columns", f"It can divide or subtract two of these: {live.listed(numbers)}.")
     try:
         out = ai_object(
             generate,
@@ -466,9 +467,13 @@ def suggest_features(goal, facts, generate, notes):
                 name = f"{a}_per_{b}" if op == "ratio" else f"{a}_minus_{b}"
                 if name not in [f["name"] for f in found]:
                     found.append({"name": name, "op": op, "a": a, "b": b, "reason": short(item["reason"])})
+                    live.show("ai", f"AI suggests a new column: {name}", found[-1]["reason"])
+        if not found:
+            live.show("ai", "AI suggests no new columns", "Nothing would clearly help with this goal.")
         return found
     except Exception as exc:
         notes.append(f"AI feature ideas unavailable ({type(exc).__name__}).")
+        live.show("default", "AI could not suggest new columns", "The work goes on without them.")
         return []
 
 
@@ -654,6 +659,9 @@ def prepare_features(result, overrides=None, ask_user=True, previous=None, offer
     for n, a in rescued.items():
         why = "Protected by the AI: " + short(a["reason"])
         book.log("columns", n, ("keep", "leave_out"), "keep", why, facts[n], "AI", float(a["confidence"]))
+    for n, a in answers.items():
+        if n not in rescued:
+            live.show("ai", f"{n}: AI agrees to leave it out", short(a["reason"]), float(a["confidence"]))
     weak = {n: why for n, (why, _) in weak.items() if n not in rescued}
     if len(weak) >= len(facts):
         weak = {}
