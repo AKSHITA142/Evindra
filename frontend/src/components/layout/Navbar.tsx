@@ -17,9 +17,6 @@ function NavLinks() {
         <Link to="/docs" className={quietLink}>
           Docs
         </Link>
-        <Link to="/dashboard/account" className={quietLink}>
-          Account
-        </Link>
         <button type="button" onClick={() => void logOut()} className={quietLink}>
           Log out
         </button>

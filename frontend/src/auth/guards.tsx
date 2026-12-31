@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from 'react-router'
+import { AccountButton } from '../components/layout/AccountButton'
 import { Navbar } from '../components/layout/Navbar'
 import { useAuth } from './AuthContext'
 
@@ -6,7 +7,13 @@ import { useAuth } from './AuthContext'
 export function RequireUser() {
   const { user } = useAuth()
   if (user === undefined) return <Navbar />
-  return user ? <Outlet /> : <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" replace />
+  return (
+    <>
+      <Outlet />
+      <AccountButton />
+    </>
+  )
 }
 
 /** Login and signup send people who are already signed in to their dashboard. */
