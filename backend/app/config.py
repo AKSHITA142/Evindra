@@ -20,5 +20,10 @@ class Settings(BaseSettings):
     # Where the data pipeline is, as "package.module:function". See app/pipeline.py.
     pipeline: str = ""
 
+    # The local test login made by seed.py. Empty means there is none.
+    test_username: str = ""
+    test_email: str = ""
+    test_password: str = ""
+
 
 settings = Settings()
