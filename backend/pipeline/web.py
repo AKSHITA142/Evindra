@@ -51,6 +51,7 @@ from .review import apply_changes, review_items
 from .splitting import (
     blank_target_groups, blank_target_messages, kinds_after_cleaning, split_prepared, validate_plan,
 )
+from .values import used_values
 
 ZIP_NAME = "evindra-results.zip"
 UNDO_STEPS = 3  # Earlier results that are kept for undo.
@@ -662,7 +663,7 @@ def describe(state):
         "blanks": int(tables["train"].isna().sum().sum() + tables["test"].isna().sum().sum()),
     }
     decided = {"AI": "llm", "rule default": "default"}
-    decisions = []
+    decisions, values = [], used_values(result)
     for d in review_items(result):
         reason = "You approved this score." if d["step"] == "metric" else plain(d["reason"], names)
         item = {
@@ -670,6 +671,8 @@ def describe(state):
             "decided_by": decided.get(d["decided_by"], d["decided_by"]),
             "options": [{"value": o, "label": word(d["step"], o)} for o in d["options"]],
         }
+        if value := values.get((d["step"], d["column"])):
+            item["value"] = value
         if d["confidence"] is not None:
             item["confidence"] = d["confidence"]
         decisions.append(item)

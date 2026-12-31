@@ -23,6 +23,7 @@ except ImportError:
 from .helpers import write_json
 from .ranking import figure
 from .splitting import blank_target_messages
+from .values import used_values
 
 if cloudpickle is not None:  # Saved models then open anywhere, also without these files.
     cloudpickle.register_pickle_by_value(import_module(__package__))
@@ -84,11 +85,12 @@ def write_report(result):
     ):
         if items:
             lines += ["## " + title, "", *("- " + clean(v) for v in items), ""]
-    lines += ["## Decisions", "", "| Step | Column | Chosen | Decided by | Confidence | Reason |", "| --- | --- | --- | --- | --- | --- |"]
+    lines += ["## Decisions", "", "| Step | Column | Chosen | Exact value | Decided by | Confidence | Reason |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    values = used_values(result)
     for d in ready["decisions"]:
         by = seen if d["review"] else d["decided_by"]
         sure = "" if d["confidence"] is None else f"{d['confidence']:.2f}"
-        lines.append("| " + " | ".join(clean(v) for v in (d["step"], d["column"], d["chosen"], by, sure, d["reason"])) + " |")
+        lines.append("| " + " | ".join(clean(v) for v in (d["step"], d["column"], d["chosen"], values.get((d["step"], d["column"]), ""), by, sure, d["reason"])) + " |")
     for name, v in ready["versions"].items():
         lines += ["", f"## What the {name}-ready version learned", ""]
         lines += ["- " + clean(text) for _, step in v["pipeline"].steps for text in step.describe()]

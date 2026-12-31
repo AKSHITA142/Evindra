@@ -166,6 +166,28 @@ def test_the_results_say_how_many_repeats_were_removed(dataset: Dataset, split: 
     assert any(warning.startswith(note) for warning in results["warnings"])
 
 
+def test_the_results_show_the_exact_values(dataset: Dataset):
+    """Two ages and one city are blank. The rest shows what the blanks must become."""
+    rows = [row.split(",") for row in ROWS]
+    rows[3][1] = rows[8][1] = rows[5][2] = ""
+    for row in rows[:60]:
+        row[2] = row[2].replace("Surat", "Pune")  # Pune is now the most common.
+    csv = "\n".join([CSV.splitlines()[0], *(",".join(row) for row in rows)])
+    job = dataset.client.post("/api/jobs", files={"file": ("loans.csv", csv)}).json()
+    dataset.id, dataset.url = job["id"], f"/api/jobs/{job['id']}"
+    dataset.start()
+    for _ in range(2):
+        dataset.work()
+        dataset.answer(dataset.question()["data"]["suggested"])
+    dataset.work()
+
+    results = dataset.question()["data"]["results"]
+    values = {decision["id"]: decision.get("value", "") for decision in results["decisions"]}
+    assert values["blanks|city"] == "1 blank becomes Pune."
+    assert values["blanks|age"].startswith("2 blanks become ")
+    assert values["encoding|city"] == "Columns for Pune, Delhi, Surat."
+
+
 def test_a_crash_is_shown_without_details_and_can_be_retried(
     dataset: Dataset, monkeypatch: pytest.MonkeyPatch
 ):
