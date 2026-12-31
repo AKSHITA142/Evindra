@@ -26,7 +26,7 @@ import sys
 import threading
 import traceback
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pandas as pd
@@ -53,6 +53,7 @@ from .splitting import (
     blank_target_groups, blank_target_messages, kinds_after_cleaning, split_prepared, validate_plan,
 )
 from .values import used_values
+from .worth import useful_columns
 
 ZIP_NAME = "evindra-results.zip"
 UNDO_STEPS = 3  # Earlier results that are kept for undo.
@@ -374,6 +375,25 @@ def concern(name, flags, note):
     return " ".join(words)
 
 
+def add_missed(columns, state, draft):
+    """Say what leaving out a clearly useful column would cost. Tested on the training rows of the suggested split."""
+    skip = {c["name"] for c in columns if c.get("concern")}
+    neutral = replace(draft, exclude=(), metric=METRICS[state["goal"].task][0])  # Some scores need an answer that comes later.
+    try:
+        split = split_prepared(state["data"], state["base"], state["counts"], state["goal"], neutral, state["raw"], [])
+        groups = split.split_keys.loc[split.X_train.index] if draft.strategy == "group" else None
+        useful = useful_columns(split.X_train, split.y_train, state["goal"], draft.kinds, draft.exclude, skip, groups)
+    except (ValueError, OverflowError):  # Only a hint, so the plan works without it.
+        return
+    for column in columns:
+        name = column["name"]
+        if name in useful:
+            worse = f"the average error was {useful[name]:.0%} bigger" if state["goal"].task == "regression" else "the predictions were clearly worse"
+            column["missed"] = f"In a quick test, {worse} without it."
+            if name in draft.exclude:
+                live.show("rule", f"You left out {name}, but it looks useful", column["missed"])
+
+
 def plan_page(state, generate):
     goal, base, raw, advice, intake = (state[k] for k in ("goal", "base", "raw", "advice", "intake"))
     kinds, target, counts = state["kinds"], goal.target, state["counts"]
@@ -441,7 +461,9 @@ def plan_page(state, generate):
             split_notes.append(f"Choose By group if the model must work for new ones. Values repeat in {', '.join(entities)}.")
 
     exclude = [n for n in features if n != key and (n in intake["remove_columns"] or "exact target copy" in flags[n])]
-    draft = Plan(strategy=strategy, metric=first["metric"], kinds=kinds, exclude=tuple(exclude), key=key)
+    draft = Plan(strategy=strategy, metric=first["metric"], test_fraction=intake["test_size"], kinds=kinds, exclude=tuple(exclude), key=key)
+    if goal.task != "clustering":
+        add_missed(columns, state, draft)
     info = []
     if counts["empty_rows_removed"] + counts["duplicates_removed"]:
         info.append(f"{counts['empty_rows_removed'] + counts['duplicates_removed']:,} empty or exactly repeated rows were removed.")

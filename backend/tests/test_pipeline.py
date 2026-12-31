@@ -195,6 +195,23 @@ def test_the_results_say_how_many_repeats_were_removed(dataset: Dataset, split: 
     assert any(warning.startswith(note) for warning in results["warnings"])
 
 
+def test_the_plan_warns_when_a_useful_column_is_left_out(dataset: Dataset):
+    """Income mostly decides about the loans. The ID and the city tell nothing."""
+    many = "\n".join(f"L-{i},{20 + i * 7 % 45},{CITIES[i * 11 % 3]},{i * 37 % 101},{'Yes' if i * 37 % 101 + i * 13 % 47 > 73 else 'No'}" for i in range(400))
+    job = dataset.client.post("/api/jobs", files={"file": ("loans.csv", f"{CSV.splitlines()[0]}\n{many}")}).json()
+    dataset.id, dataset.url = job["id"], f"/api/jobs/{job['id']}"
+    dataset.start(remove_columns=["loan_id", "city", "income"])
+    dataset.work()
+    dataset.answer(dataset.question()["data"]["suggested"])
+    dataset.work()
+
+    plan = dataset.question()["data"]
+    assert {column["name"] for column in plan["columns"] if column.get("missed")} == {"income"}
+    assert "income" in plan["suggested"]["exclude"]  # The user decides.
+    titles = [line["title"] for line in dataset.client.get(f"{dataset.url}/logs").json()]
+    assert "You left out income, but it looks useful" in titles
+
+
 def test_the_results_show_the_exact_values(dataset: Dataset):
     """Two ages and one city are blank. The rest shows what the blanks must become."""
     rows = [row.split(",") for row in ROWS]
