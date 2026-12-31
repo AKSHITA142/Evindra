@@ -1,11 +1,13 @@
-import type { Change, Results } from '../../lib/results'
+import { needsReview, type Change, type Results, type Review } from '../../lib/results'
 import { Decisions } from './Decisions'
 import { ModelRanking } from './ModelRanking'
+import { GroupSizes } from './GroupSizes'
 import { ResultFiles } from './ResultFiles'
+import { ReviewPanel } from './ReviewPanel'
 
 /** The whole result of one dataset. It only draws what it is given, so real results can use it too. */
-export function ResultsView({ results }: { results: Results }) {
-  const { file_name, rows, columns, blanks, train_rows, test_rows, ranking, files, decisions, warnings } = results
+export function ResultsView({ results, review }: { results: Results; review?: Review }) {
+  const { file_name, rows, columns, blanks, train_rows, test_rows, ranking, files, decisions, warnings, errors } = results
   return (
     <>
       <h1 className="text-page">Your data is ready</h1>
@@ -14,10 +16,15 @@ export function ResultsView({ results }: { results: Results }) {
         {test_rows.toLocaleString('en-US')} for testing.
       </p>
 
+      {review && <ReviewPanel review={review} toReview={decisions.filter(needsReview).length} />}
+
       <div className="mt-12 grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <ModelRanking ranking={ranking} />
+        <div className="grid gap-14">
+          <ModelRanking ranking={ranking} task={results.task} />
+          {results.group_sizes && <GroupSizes sizes={results.group_sizes} />}
+        </div>
         <div className="lg:sticky lg:top-24 lg:row-span-2">
-          <ResultFiles files={files} />
+          <ResultFiles files={files} zipUrl={results.zip_url} />
           <dl className="mt-8 grid gap-3 px-6">
             <Compare label="Rows" change={rows} />
             <Compare label="Columns" change={columns} />
@@ -25,22 +32,26 @@ export function ResultsView({ results }: { results: Results }) {
           </dl>
         </div>
         <div className="grid gap-14">
-          {warnings.length > 0 && (
-            <section aria-labelledby="warnings-title">
-              <h2 id="warnings-title" className="text-section">
-                Good to know
-              </h2>
-              <ul className="mt-4 grid max-w-[44rem] list-disc gap-3 pl-5 text-pretty text-soft marker:text-problem">
-                {warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <Decisions decisions={decisions} />
+          <Notes title="Good to know" notes={warnings} />
+          <Notes title="Where it goes wrong" notes={errors} />
+          <Decisions decisions={decisions} review={review} />
         </div>
       </div>
     </>
+  )
+}
+
+function Notes({ title, notes }: { title: string; notes: string[] }) {
+  if (notes.length === 0) return null
+  return (
+    <section>
+      <h2 className="text-section">{title}</h2>
+      <ul className="mt-4 grid max-w-[44rem] list-disc gap-3 pl-5 text-pretty text-soft marker:text-problem">
+        {notes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

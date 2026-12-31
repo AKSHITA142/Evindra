@@ -1,19 +1,20 @@
 import { useState } from 'react'
 import { plural } from '../../lib/jobs'
-import type { Decision } from '../../lib/results'
+import { needsReview, type Decision, type Review } from '../../lib/results'
 import { Choices } from '../ui/Choices'
 
-const deciders = { rule: 'Rule', llm: 'AI, please review', user: 'You' }
+type Show = 'all' | 'review'
 
-type Show = 'all' | 'llm'
+type Props = { decisions: Decision[]; review?: Review }
 
-export function Decisions({ decisions }: { decisions: Decision[] }) {
+export function Decisions({ decisions, review }: Props) {
+  const confirmed = review?.confirmed ?? false
   const [show, setShow] = useState<Show>('all')
   /** The user's replacements, by decision id. */
   const [changes, setChanges] = useState<Record<string, string>>({})
 
-  const byAi = decisions.filter((decision) => decision.decided_by === 'llm')
-  const shown = show === 'all' ? decisions : byAi
+  const toReview = decisions.filter(needsReview)
+  const shown = show === 'all' ? decisions : toReview
   const changed = Object.keys(changes).length
 
   function change({ id, chosen }: Decision, option: string) {
@@ -21,12 +22,19 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
     setChanges(option === chosen ? others : { ...others, [id]: option })
   }
 
+  function decider({ decided_by, confidence }: Decision) {
+    if (decided_by === 'user') return 'You'
+    if (decided_by === 'rule') return 'Rule'
+    const who = decided_by === 'default' ? 'Safe default' : confidence === undefined ? 'AI' : `AI, ${Math.round(confidence * 100)}% sure`
+    return confirmed ? who : `${who}, please review`
+  }
+
   return (
     <section aria-labelledby="decisions-title">
-      <h2 id="decisions-title" className="text-section">
+      <h2 id="decisions-title" className="scroll-mt-24 text-section">
         What was decided, and why
       </h2>
-      <p className="mt-2 text-pretty text-soft">Open a decision to see the reason or choose something else.</p>
+      <p className="mt-2 text-pretty text-soft">{confirmed ? 'Open a decision to see the reason.' : 'Open a decision to see the reason or choose something else.'}</p>
       <div className="mt-5">
         <Choices
           label="Show"
@@ -34,14 +42,14 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
           onChange={setShow}
           options={[
             { value: 'all', label: `All (${decisions.length})` },
-            { value: 'llm', label: `Decided by AI (${byAi.length})` },
+            { value: 'review', label: `Please review (${toReview.length})` },
           ]}
         />
       </div>
 
       <div className="mt-5 overflow-hidden rounded-xl border border-line bg-panel">
         {shown.map((decision) => {
-          const { id, column, chosen, reason, decided_by, alternatives } = decision
+          const { id, column, chosen, reason, alternatives } = decision
           const current = changes[id] ?? chosen
           return (
             <details key={id} className="group border-line not-last:border-b">
@@ -52,10 +60,10 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
                 </span>
                 <span
                   className={`text-sm max-sm:order-last ${
-                    current !== chosen ? 'text-fixed' : decided_by === 'llm' ? 'text-problem' : 'text-muted'
+                    current !== chosen ? 'text-fixed' : needsReview(decision) && !confirmed ? 'text-problem' : 'text-muted'
                   }`}
                 >
-                  {current !== chosen ? 'Changed by you' : deciders[decided_by]}
+                  {current !== chosen ? 'Changed by you' : decider(decision)}
                 </span>
                 <svg
                   viewBox="0 0 20 20"
@@ -67,7 +75,7 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
               </summary>
               <div className="px-5 pb-6">
                 <p className="max-w-[40rem] text-pretty text-soft">{reason}</p>
-                {alternatives.length > 0 && (
+                {alternatives.length > 0 && !confirmed && (
                   <div className="mt-5">
                     <Choices
                       label="What should happen?"
@@ -84,15 +92,29 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
       </div>
 
       <div role="status">
-        {changed > 0 && (
+        {changed > 0 && !confirmed && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-xl border border-fixed/40 px-5 py-4">
             <p className="max-w-[34rem] text-pretty">
-              {plural(changed, 'change')}. With your own data, you can run again with this. The same rows stay in the
-              training and test sets, so the comparison is fair.
+              {plural(changed, 'change')}. {!review && 'With your own data, you can run again with this. '}The same rows
+              stay in the training and test sets, so the comparison is fair.
             </p>
-            <button type="button" onClick={() => setChanges({})} className="cursor-pointer text-muted transition-colors hover:text-fg">
-              Undo
-            </button>
+            <div className="flex flex-wrap items-center gap-6">
+              {review && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    review.onRun(changes)
+                    setChanges({})
+                  }}
+                  className="silver-button cursor-pointer px-5 py-2.5"
+                >
+                  Run again
+                </button>
+              )}
+              <button type="button" onClick={() => setChanges({})} className="cursor-pointer text-muted transition-colors hover:text-fg">
+                Undo
+              </button>
+            </div>
           </div>
         )}
       </div>
