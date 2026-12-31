@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { ButtonLink } from '../ui/ButtonLink'
+import { StartButton } from './StartButton'
 
 const facts = ['No code needed', 'You approve the key decisions', 'Top 5 models ranked']
 
@@ -16,7 +16,7 @@ export function Hero() {
         Upload your raw CSV. Evindra cleans it for you and explains every change.
       </p>
       <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
-        <ButtonLink to="/signup">Get started</ButtonLink>
+        <StartButton />
         <Link
           to="/sample-results"
           className="border-b border-muted pb-0.5 transition-colors hover:border-fg"

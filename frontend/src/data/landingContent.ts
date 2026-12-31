@@ -49,6 +49,7 @@ export const exampleRanking = [
 export const exampleBaseline = { model: 'Simple guess', score: 0.5 }
 
 export const otherDeliverables = [
+  { title: 'The trained model', body: 'The best model, ready to use in Python.' },
   { title: 'The pipeline', body: 'Repeat the exact same steps on new data.' },
   { title: 'The schema', body: 'Every column, its type and its order.' },
   { title: 'The report', body: 'Each decision, its reason, and who made it.' },

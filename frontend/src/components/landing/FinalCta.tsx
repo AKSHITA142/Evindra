@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { ButtonLink } from '../ui/ButtonLink'
+import { StartButton } from './StartButton'
 
 export function FinalCta() {
   return (
@@ -12,7 +12,7 @@ export function FinalCta() {
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-x-7 gap-y-4">
-          <ButtonLink to="/signup">Get started</ButtonLink>
+          <StartButton />
           <Link to="/sample-results" className="border-b border-muted pb-0.5 transition-colors hover:border-fg">
             See sample results
           </Link>

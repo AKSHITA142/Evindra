@@ -5,7 +5,7 @@ type TileProps = { title: string; body: string; wide?: boolean; children?: React
 
 function Tile({ title, body, wide, children }: TileProps) {
   return (
-    <div className={`panel flex flex-col p-6 lg:p-7 ${wide ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
+    <div className={`panel flex flex-col p-6 lg:p-7 ${wide ? 'sm:col-span-2' : ''}`}>
       <h3 className="text-title">{title}</h3>
       <p className="mt-1 text-body text-muted">{body}</p>
       {children}
@@ -61,7 +61,7 @@ export function Deliverables() {
   return (
     <section className="page pt-24 lg:pt-36">
       <h2 className="text-headline">What you receive</h2>
-      <div className="mt-10 grid gap-3.5 lg:mt-14 lg:grid-cols-6">
+      <div className="mt-10 grid gap-3.5 sm:grid-cols-2 lg:mt-14 lg:grid-cols-4">
         <Tile wide title="Train and test files" body="Clean, split and ready for the kind of model you plan to use.">
           <SplitFiles />
         </Tile>
