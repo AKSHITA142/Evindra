@@ -1,9 +1,10 @@
 /**
  * What the approval screens need from the pipeline, and what they send back.
- * This follows the questions in backend/pipeline/gates.py. The backend doesn't send it yet.
+ * Mirrors backend/pipeline/web.py and the answers in backend/app/schemas.py.
  */
 import type { Intake } from './jobs'
 import type { Metric } from './metrics'
+import type { Reviewed } from './results'
 
 export type Task = 'classification' | 'regression' | 'clustering'
 
@@ -20,6 +21,10 @@ export type GoalRequest = {
   columns: string[]
   suggested: Goal
   source: 'ai' | 'rule'
+  /** Something to know first, such as that AI can't be reached. */
+  note?: string | null
+  /** What each column would be used for when it is the one to predict. */
+  detected?: Record<string, Task>
   targets: { column: string; reason: string }[]
   /** Problems with the suggested target, such as a rare class. */
   warnings: string[]
@@ -64,6 +69,9 @@ export type Plan = {
 export type PlanRequest = {
   goal: Goal & { task: Task }
   rows: number
+  /** What was already cleaned, and what looks odd. */
+  notes?: string[]
+  split_notes?: string[]
   columns: {
     name: string
     blank_percent: number
@@ -86,6 +94,19 @@ export type PlanRequest = {
 export type FeatureIdea = { name: string; how: string; reason: string }
 
 export type MetricQuestion = { chosen: Metric; recommended: Metric; reason: string }
+
+/** The one thing the pipeline is waiting for. */
+export type Question = {
+  id: string
+  /** Why the last answer was not possible. */
+  error: string | null
+} & (
+  | { kind: 'goal'; data: GoalRequest }
+  | { kind: 'plan'; data: PlanRequest }
+  | { kind: 'columns'; data: { ideas: FeatureIdea[] } }
+  | { kind: 'score'; data: MetricQuestion }
+  | { kind: 'review'; data: Reviewed & { can_undo: boolean } }
+)
 
 /** The user's answer to which mistake is worse decides the score, as in the pipeline. */
 export function recommendedMetric({ recommended }: PlanRequest, worse: Plan['worse_mistake']): PlanRequest['recommended'] {

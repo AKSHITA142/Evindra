@@ -15,7 +15,7 @@ type ListName = 'merge_spellings' | 'blank_impossible' | 'use_rules'
 
 /** Gate B: how the data is read, fixed and split. */
 export function PlanStep({ request, answer, onApprove, onBack }: Props) {
-  const { goal, rows, columns, spellings, impossible, rules, repeated_rows, labels } = request
+  const { goal, rows, columns, notes = [], split_notes = [], spellings, impossible, rules, repeated_rows, labels } = request
   const [plan, setPlan] = useState<Plan>(answer ?? request.suggested)
   const [checked, setChecked] = useState(false)
 
@@ -88,10 +88,19 @@ export function PlanStep({ request, answer, onApprove, onBack }: Props) {
     <form onSubmit={submit} noValidate>
       <h1 className="text-page">Check the plan for your data</h1>
       <p className="mt-3 max-w-[40rem] text-body text-pretty text-muted">
-        The goal: {goal.brief} Everything below is a suggestion. You can change it before the data is cleaned and split.
+        Everything below is a suggestion. You can change it before the data is cleaned and split.
+      </p>
+      <p className="mt-3 max-w-[40rem] text-pretty text-soft">
+        <span className="text-muted">The goal:</span> {goal.brief}
       </p>
 
       <div className="panel mt-8 grid px-6 sm:px-9">
+        {notes.length > 0 && (
+          <Section title="Good to know">
+            <NoteList notes={notes} />
+          </Section>
+        )}
+
         <Section title="Columns" about="Untick a column to leave it out. Leave out anything you would not know yet when you make a prediction. Open a column to change how it is read.">
           <ColumnList columns={columns} plan={plan} onChange={change} />
         </Section>
@@ -115,6 +124,7 @@ export function PlanStep({ request, answer, onApprove, onBack }: Props) {
                 { value: 'group', label: 'By group' },
               ]}
             />
+            {split_notes.length > 0 && <NoteList notes={split_notes} />}
             {(plan.strategy === 'time' || plan.strategy === 'group') && (
               <SelectField
                 label={plan.strategy === 'time' ? 'Which column holds the date?' : 'Which column holds the group?'}
@@ -206,6 +216,16 @@ export function PlanStep({ request, answer, onApprove, onBack }: Props) {
         </button>
       </div>
     </form>
+  )
+}
+
+function NoteList({ notes }: { notes: string[] }) {
+  return (
+    <ul className="grid max-w-[40rem] list-disc gap-2 pl-5 text-pretty text-soft marker:text-muted">
+      {notes.map((note) => (
+        <li key={note}>{note}</li>
+      ))}
+    </ul>
   )
 }
 
