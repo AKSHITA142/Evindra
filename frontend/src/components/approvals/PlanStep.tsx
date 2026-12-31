@@ -76,8 +76,10 @@ export function PlanStep({ request, answer, onApprove, onBack }: Props) {
     fixes.push(
       <CheckRow
         key="repeats"
-        label={`Remove ${plural(repeated_rows, 'repeated row')}`}
-        detail="They match another row in everything except IDs. Keep them if they are different people or events."
+        label={plan.key ? 'Remove repeated rows' : `Remove ${plural(repeated_rows, 'repeated row')}`}
+        detail={`They match another row in everything except IDs. Keep them if they are different people or events.${
+          plan.key ? ` Because you split by ${plan.key}, only rows that share its value are removed.` : ''
+        }`}
         checked={plan.drop_repeats}
         onChange={(drop_repeats) => change({ drop_repeats })}
       />,

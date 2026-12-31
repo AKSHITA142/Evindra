@@ -134,6 +134,31 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
     assert not [path for path in tmp_path.rglob("*") if path.is_file()]
 
 
+@pytest.mark.parametrize(
+    ("split", "rows", "note"),
+    [
+        ({}, 120, "3 repeated rows were removed."),
+        ({"strategy": "group", "key": "loan_id"}, 123, "No repeated rows were removed, because"),
+    ],
+)
+def test_the_results_say_how_many_repeats_were_removed(dataset: Dataset, split: dict, rows: int, note: str):
+    repeats = "".join(f"\nM-{row[2:]}" for row in ROWS[:3])
+    job = dataset.client.post("/api/jobs", files={"file": ("loans.csv", CSV + repeats)}).json()
+    dataset.id, dataset.url = job["id"], f"/api/jobs/{job['id']}"
+    dataset.start()
+    dataset.work()
+    dataset.answer(dataset.question()["data"]["suggested"])
+    dataset.work()
+
+    plan = dataset.question()["data"]
+    assert plan["repeated_rows"] == 3
+    dataset.answer(plan["suggested"] | split | {"drop_repeats": True})
+    dataset.work()
+    results = dataset.question()["data"]["results"]
+    assert results["train_rows"] + results["test_rows"] == rows
+    assert any(warning.startswith(note) for warning in results["warnings"])
+
+
 def test_a_crash_is_shown_without_details_and_can_be_retried(
     dataset: Dataset, monkeypatch: pytest.MonkeyPatch
 ):

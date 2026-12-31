@@ -680,6 +680,10 @@ def describe(state):
         f"{count:,} values of {name} are in both the training and the test set. Split by group if the model must work for new ones."
         for name, count in manifest["shared_across_split"].items()
     ]
+    if manifest["plan"]["drop_repeats"]:
+        removed, key = manifest["counts"]["repeats_removed"], manifest["plan"]["key"]
+        same = f", because rows with a different {key} count as different" if key and not removed else ""
+        notes.append(f"{removed or 'No'} repeated {'row was' if removed == 1 else 'rows were'} removed{same}.")
     if manifest["matching_feature_rows"]:
         notes.append(f"{manifest['matching_feature_rows']:,} test rows look exactly like a training row, apart from the answer.")
     notes += ready["warnings"] + ready["advice"] + ready["test_report"] + ready["notes"] + models["notes"]
