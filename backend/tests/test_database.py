@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import models  # noqa: F401
 from app.config import Settings
-from app.database import Base, connect, update_tables
+from app.database import Base, check_idle_connections, connect, update_tables
 
 ADD_USER = text(
     "INSERT INTO users (username, email, password_hash, created_at)"
@@ -66,3 +66,16 @@ def test_a_database_from_before_versions_keeps_its_data(engine: Engine):
 def test_a_link_from_the_host_can_be_pasted_as_it_is(start: str):
     settings = Settings(database_url=f"{start}user:pw@host/db?sslmode=require")
     assert settings.database_url == "postgresql+psycopg://user:pw@host/db?sslmode=require"
+
+
+def test_a_connection_that_closed_while_idle_is_replaced(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+):
+    check_idle_connections(engine)
+    with engine.connect() as connection:
+        raw = connection.connection.driver_connection
+    raw.close()  # as a sleeping database does
+    monkeypatch.setattr("app.database.IDLE_SECONDS", -1)
+
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT 1")) == 1
