@@ -3,7 +3,7 @@ import type { Improve } from '../lib/results'
 /** Made up like the rest of the loan sample. The ranges come from backend/pipeline/improve.py. */
 export const loanImprove: Improve = {
   model: 'Gradient boosting',
-  file: 'train_tree.csv',
+  file: 'final_train.csv',
   settings: [
     {
       name: 'learning_rate',

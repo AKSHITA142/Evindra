@@ -28,6 +28,7 @@ export function ResultsView({ results, review, fileUrl }: { results: Results; re
           <ResultFiles
             files={files}
             bestKind={results.best_kind}
+            bestModel={ranking.models[0].name}
             fileUrl={fileUrl}
             note={review ? 'You can download them after you confirm the results.' : 'With your own data, you can download each file here.'}
           />

@@ -1,4 +1,4 @@
-import type { Decision, ResultFile, Results } from '../lib/results'
+import type { Decision, ModelKind, ResultFile, Results } from '../lib/results'
 import { loanImprove } from './sampleImprove'
 
 type Sample = Omit<Decision, 'options'> & { alternatives: string[] }
@@ -10,17 +10,20 @@ const decisions = (samples: Sample[]): Decision[] =>
   }))
 
 /** The files the pipeline saves. Finding groups has the same files. */
-const files = (train: string, test: string): ResultFile[] => [
-  { name: 'train_tree.csv', about: `${train} rows to train your model`, variant: 'tree' },
-  { name: 'test_tree.csv', about: `${test} rows for the final check`, variant: 'tree' },
-  { name: 'train_linear.csv', about: `${train} rows to train your model, scaled`, variant: 'linear' },
-  { name: 'test_linear.csv', about: `${test} rows for the final check, scaled`, variant: 'linear' },
-  { name: 'pipeline.joblib', about: 'The saved steps, for new data' },
-  { name: 'model.joblib', about: 'The best model, trained and ready to use' },
-  { name: 'test_predictions.csv', about: 'What the best model says for each test row' },
-  { name: 'schema.json', about: 'Every column, its type and order' },
-  { name: 'report.html', about: 'Every decision and its reason' },
-]
+const files = (train: string, test: string, best: ModelKind): ResultFile[] => {
+  const other = best === 'tree' ? 'linear' : 'tree'
+  return [
+    { name: 'final_train.csv', about: `${train} rows to train a model`, variant: best },
+    { name: 'final_test.csv', about: `${test} rows to check it at the end`, variant: best },
+    { name: `train_${other}.csv`, about: `${train} rows to train a model`, variant: other },
+    { name: `test_${other}.csv`, about: `${test} rows to check it at the end`, variant: other },
+    { name: 'model.joblib', about: 'The best model, trained and ready to use' },
+    { name: 'test_predictions.csv', about: 'What the best model says for each test row' },
+    { name: 'report.html', about: 'Every decision and its reason' },
+    { name: 'pipeline.joblib', about: 'The saved steps, for new data' },
+    { name: 'schema.json', about: 'Every column, its type and order' },
+  ]
+}
 
 /** Made-up results for made-up files. The pages label them as a sample. */
 export const loanResults: Results = {
@@ -45,7 +48,8 @@ export const loanResults: Results = {
       { name: 'Support vector machine', score: 0.74, spread: 0.04, fit_seconds: 0.8 },
     ],
   },
-  files: files('948', '238'),
+  files: files('948', '238', 'tree'),
+  best_kind: 'tree',
   improve: loanImprove,
   decisions: decisions([
     {
@@ -165,7 +169,8 @@ export const houseResults: Results = {
       { name: 'Nearest neighbours', score: 26040, spread: 1480, fit_seconds: 0.1 },
     ],
   },
-  files: files('1,168', '292'),
+  files: files('1,168', '292', 'tree'),
+  best_kind: 'tree',
   decisions: decisions([
     {
       id: 'price-log',
@@ -219,7 +224,7 @@ export const customerResults: Results = {
     ],
   },
   group_sizes: [140, 120, 84, 56],
-  files: files('1,600', '400'),
+  files: files('1,600', '400', 'linear'),
   best_kind: 'linear',
   decisions: decisions([
     {
