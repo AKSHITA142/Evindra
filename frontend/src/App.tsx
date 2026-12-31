@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { GuestOnly, RequireUser } from './auth/guards'
+import { AccountPage } from './pages/AccountPage'
 import { AnswersPage } from './pages/AnswersPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DocsPage } from './pages/DocsPage'
@@ -38,6 +39,7 @@ export default function App() {
         </Route>
         <Route element={<RequireUser />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard/account" element={<AccountPage />} />
           <Route path="/dashboard/jobs/new" element={<UploadPage />} />
           <Route path="/dashboard/jobs/:jobId" element={<JobPage />} />
           <Route path="/dashboard/jobs/:jobId/intake" element={<AnswersPage />} />

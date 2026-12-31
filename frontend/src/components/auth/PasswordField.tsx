@@ -1,15 +1,17 @@
 import { useState, type ComponentProps } from 'react'
 import { TextField } from '../ui/TextField'
 
-export function PasswordField(props: Omit<ComponentProps<typeof TextField>, 'type' | 'label'>) {
+type Props = Omit<ComponentProps<typeof TextField>, 'type' | 'label'> & { label?: string }
+
+export function PasswordField({ label = 'Password', ...props }: Props) {
   const [visible, setVisible] = useState(false)
   return (
     <div className="relative">
-      <TextField {...props} label="Password" type={visible ? 'text' : 'password'} />
+      <TextField {...props} label={label} type={visible ? 'text' : 'password'} />
       <button
         type="button"
         onClick={() => setVisible(!visible)}
-        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
         className="absolute top-0 right-0 cursor-pointer text-sm text-muted transition-colors hover:text-fg"
       >
         {visible ? 'Hide' : 'Show'}

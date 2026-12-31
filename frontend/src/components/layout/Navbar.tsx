@@ -10,12 +10,21 @@ function AccountLinks() {
   const { pathname } = useLocation()
 
   if (user) {
+    const onAccount = pathname === '/dashboard/account'
+    const onDashboard = pathname === '/dashboard'
+    // A phone has no room for all three. Log out is then on the account and dashboard pages.
+    const crowded = !onAccount && !onDashboard
     return (
       <>
-        <button type="button" onClick={() => void logOut()} className={quietLink}>
+        {!onAccount && (
+          <Link to="/dashboard/account" className={quietLink}>
+            Account
+          </Link>
+        )}
+        <button type="button" onClick={() => void logOut()} className={`${quietLink} ${crowded ? 'max-sm:hidden' : ''}`}>
           Log out
         </button>
-        {pathname !== '/dashboard' && (
+        {!onDashboard && (
           <ButtonLink to="/dashboard" size="sm">
             Dashboard
           </ButtonLink>
@@ -57,7 +66,7 @@ export function Navbar() {
       <div className="page flex h-17 items-center gap-5 sm:gap-7">
         <Link to="/" className="mr-auto flex items-center gap-2.5 text-lg font-semibold tracking-[-0.015em]">
           <img src="/logo.png" alt="" width={32} height={32} />
-          Evindra
+          <span className="max-[359px]:sr-only">Evindra</span>
         </Link>
         <Link to="/docs" className={`${quietLink} max-sm:hidden`}>
           Docs
