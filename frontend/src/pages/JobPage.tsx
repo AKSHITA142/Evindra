@@ -73,7 +73,7 @@ function StatusPanel({ job, onUpdate }: { job: Job; onUpdate: (job: Job) => void
       (!connected
         ? 'Your file and answers are saved. Data preparation is switched off right now, so this will wait until it is back.'
         : started
-          ? 'Your answer is saved. The next step starts in a moment.'
+          ? 'Your answer is saved. The next step starts when it is your turn.'
           : 'Your file and answers are saved. This starts when it reaches the front of the queue.'))
 
   async function retry() {
