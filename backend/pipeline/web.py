@@ -47,7 +47,7 @@ from .quality import (
     quality_report, target_health, type_hint,
 )
 from .ranking import figure, recommend_models
-from .report import save_run
+from .report import best_version, data_file, save_run
 from .review import apply_changes, review_items
 from .splitting import (
     blank_target_groups, blank_target_messages, kinds_after_cleaning, split_prepared, validate_plan,
@@ -109,15 +109,11 @@ CONCERNS = {
     "possible outcome proxy": "Its name suggests that it is only known after the answer. Leave it out if that is so.",
 }
 FILES = (
-    ("train_tree.csv", "{train} rows to train your model", "tree"),
-    ("test_tree.csv", "{test} rows for the final check", "tree"),
-    ("train_linear.csv", "{train} rows to train your model, scaled", "linear"),
-    ("test_linear.csv", "{test} rows for the final check, scaled", "linear"),
-    ("pipeline.joblib", "The saved steps, for new data", None),
-    ("model.joblib", "The best model, trained and ready to use", None),
-    ("test_predictions.csv", "What the best model says for each test row", None),
-    ("schema.json", "Every column, its type and order", None),
-    ("report.html", "Every decision and its reason", None),
+    ("model.joblib", "The best model, trained and ready to use"),
+    ("test_predictions.csv", "What the best model says for each test row"),
+    ("report.html", "Every decision and its reason"),
+    ("pipeline.joblib", "The saved steps, for new data"),
+    ("schema.json", "Every column, its type and order"),
 )
 
 
@@ -708,8 +704,7 @@ def describe(state):
     ready, models, manifest = result.ready, result.models, result.manifest
     ranking, names = models["ranking"], set(result.X_train)
     clustering = models["clustering"]
-    best = models["best"].pipeline
-    version = next((k for k, v in ready["versions"].items() if v["pipeline"] is best), "tree")
+    version = best_version(result)
     tables = ready["versions"][version]
     after = {
         "rows": manifest["train_rows"] + manifest["test_rows"], "columns": tables["train"].shape[1],
@@ -759,9 +754,10 @@ def describe(state):
             "test_score": finite(ranking.test[0]), "test_baseline": finite(models["baseline_test"]),
         },
         "files": [
-            {"name": name, "about": about.format(train=f"{manifest['train_rows']:,}", test=f"{manifest['test_rows']:,}"), **({"variant": kind} if kind else {})}
-            for name, about, kind in FILES
-        ],
+            {"name": data_file(part, kind, version), "about": f"{manifest[f'{part}_rows']:,} rows {use}", "variant": kind}
+            for kind in sorted(ready["versions"], key=lambda k: k != version)
+            for part, use in (("train", "to train a model"), ("test", "to check it at the end"))
+        ] + [{"name": name, "about": about} for name, about in FILES],
         "best_kind": version, "improve": models.get("improve"), "decisions": decisions, "warnings": list(dict.fromkeys(plain(n, names) for n in notes)),
         "errors": [] if clustering else [plain(e, names) for e in models["errors"]],
     }

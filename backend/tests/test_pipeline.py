@@ -1,10 +1,13 @@
 """The website together with the real pipeline, on a small file and without AI."""
 
 import io
+import json
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
+import joblib
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
@@ -104,7 +107,7 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
     assert results["train_rows"] + results["test_rows"] == 120
     assert results["best_kind"] in ("tree", "linear")
     assert dataset.client.get(f"{dataset.url}/results").status_code == 409
-    assert dataset.client.get(f"{dataset.url}/files/test_tree.csv").status_code == 404
+    assert dataset.client.get(f"{dataset.url}/files/final_test.csv").status_code == 404
 
     dataset.answer({"action": "run", "choices": {"columns|city": "leave_out"}})
     dataset.work()
@@ -120,9 +123,22 @@ def test_from_the_first_question_to_the_files(dataset: Dataset, tmp_path: Path):
     for file in done["files"]:
         assert dataset.client.get(f"{dataset.url}/files/{file['name']}").status_code == 200
     archive = dataset.client.get(f"{dataset.url}/files/evindra-results.zip")
-    assert "report.html" in zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
+    names = zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
+    top = {name for name in names if not name.startswith("other files/")}
+    assert top == {"final_train.csv", "final_test.csv", "model.joblib", "test_predictions.csv", "report.html"}
+    other = "tree" if done["best_kind"] == "linear" else "linear"
+    assert f"other files/train_{other}.csv" in names and f"other files/train_{done['best_kind']}.csv" not in names
+
+    # The model must work with its final files as they are, without any further preparation.
+    folder = next(tmp_path.rglob("final_test.csv")).parent
+    final, said = pd.read_csv(folder / "final_test.csv"), pd.read_csv(folder / "test_predictions.csv")
+    codes = json.loads((folder / "schema.json").read_text())["target_codes"]
+    answers = joblib.load(folder / "model.joblib").learner.predict(final.drop(columns="repaid").to_numpy(dtype=float))
+    assert [codes[value] for value in said["predicted"]] == [int(value) for value in answers]
+    assert [codes[value] for value in said["actual"]] == final["repaid"].tolist()
     report = dataset.client.get(f"{dataset.url}/files/report.html").text
     assert "Want to improve it further?" in report
+    assert "<strong>final_train.csv</strong>" in report and "<strong>final_test.csv</strong>" in report
 
     logs = dataset.client.get(f"{dataset.url}/logs").json()
     titles = [line["title"] for line in logs]

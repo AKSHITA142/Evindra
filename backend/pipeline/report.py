@@ -29,6 +29,23 @@ if cloudpickle is not None:  # Saved models then open anywhere, also without the
     cloudpickle.register_pickle_by_value(import_module(__package__))
 
 
+FINAL = {"train": "final_train.csv", "test": "final_test.csv"}
+MAIN_FILES = (*FINAL.values(), "model.joblib", "test_predictions.csv", "report.html")
+OTHER_FOLDER = "other files"
+
+
+def best_version(result):
+    """The version of the data that the best model learned from, linear or tree. None before step 3."""
+    if not result.models:
+        return None
+    return next((k for k, v in result.ready["versions"].items() if v["pipeline"] is result.models["best"].pipeline), "tree")
+
+
+def data_file(part, version, best):
+    """The pair for the best model is the final one, so nobody has to know what linear and tree mean."""
+    return FINAL[part] if version == best else f"{part}_{version}.csv"
+
+
 def write_report(result):
     """A plain-language report of boxes 2 and 3 and of Gate C."""
     ready, manifest, review = result.ready, result.manifest, result.review
@@ -47,6 +64,15 @@ def write_report(result):
     if manifest["goal"]["task"] == "classification":
         counts = result.y_train.astype(str).value_counts()
         lines.append("- Class balance in train: " + ", ".join(f"{clean(k)} {v:,} ({v / len(result.y_train):.1%})" for k, v in counts.head(10).items()) + (f" and {len(counts) - 10} more" if len(counts) > 10 else ""))
+    if result.models:
+        lines += [
+            "", "## Which files should you use?", "",
+            f"- To train: **{FINAL['train']}**",
+            f"- To check at the end: **{FINAL['test']}**",
+            f"- These two are made for your best model, {result.models['ranking'].model[0]}.",
+            "- That model is already trained. It is in model.joblib.",
+            f"- You don't need the folder \"{OTHER_FOLDER}\" unless you want to try another type of model.",
+        ]
     marked = [d for d in ready["decisions"] + result.models.get("decisions", []) if d["review"]]
     lines += ["", "## Review", "", "- Status: " + ("confirmed by the user" if review.get("confirmed") else "**not confirmed yet**")]
     lines.append(f"- Decisions made by the AI: {len(marked)}. They are marked in the tables below, with the reason.")
@@ -150,7 +176,8 @@ def save_ready(result, folder):
     """Write the model files of box 2 into the run folder."""
     ready, target = result.ready, result.manifest["goal"]["target"]
     codes = ready["target_codes"]
-    schema = {"target": target, "target_codes": codes, "input_columns": list(result.X_train), "versions": {}}
+    best = best_version(result)
+    schema = {"final_files": best, "target": target, "target_codes": codes, "input_columns": list(result.X_train), "versions": {}}
     for name, v in ready["versions"].items():
         builder = v["pipeline"].named_steps["features"]
         label = target
@@ -160,7 +187,7 @@ def save_ready(result, folder):
             table = table.copy()
             if y is not None:
                 table[label] = y.astype(str).map(codes) if codes else pd.to_numeric(y)
-            table.to_csv(folder / f"{part}_{name}.csv", index=False)
+            table.to_csv(folder / data_file(part, name, best), index=False)
         schema["versions"][name] = {
             "target_column": label,
             "columns": [
@@ -243,7 +270,7 @@ def save_run(result, parent="evindra_runs", include="all"):
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
         for p in sorted(folder.iterdir()):
             if in_export(p.name, include):
-                bundle.write(p, arcname=p.name)
+                bundle.write(p, arcname=p.name if p.name in MAIN_FILES or not result.models else f"{OTHER_FOLDER}/{p.name}")
     return archive
 
 

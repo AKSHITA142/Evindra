@@ -2,7 +2,7 @@
 
 import math
 
-from .models import GROUPINGS, MODEL_NAMES, MODELS
+from .models import MODEL_NAMES
 
 # Every setting in words, and what it does.
 WORDS = {
@@ -92,5 +92,4 @@ def next_steps(name, best, tried, ranges, beats):
     tips = [i.pop("tip") for i in items]
     if not beats:
         tips.insert(0, "This model does not beat a simple guess, so better data will help more than other settings.")
-    version = {**MODELS, **GROUPINGS}[name]["version"]
-    return {"model": MODEL_NAMES[name], "file": f"train_{version}.csv", "settings": items, "tips": [t for t in tips if t]}
+    return {"model": MODEL_NAMES[name], "file": "final_train.csv", "settings": items, "tips": [t for t in tips if t]}
