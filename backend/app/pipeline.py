@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,10 @@ worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pipeline")
 running: dict[str, subprocess.Popen] = {}
 closing = threading.Event()
 
+# A server that sleeps when nobody visits must stay awake while it works. modal_app.py puts a switch here.
+stay_awake: Callable[[bool], None] | None = None
+unfinished: set[str] = set()
+
 # A job with one of these was being worked on when the website stopped.
 WORKING = [
     JobStatus.SUBMITTED,
@@ -64,7 +69,31 @@ def is_connected() -> bool:
 
 def queue_job(job_id: str) -> None:
     if is_connected():
-        worker.submit(run_job, job_id)
+        unfinished.add(job_id)
+        worker.submit(work, job_id)
+
+
+def work(job_id: str) -> None:
+    switch(awake=True)
+    try:
+        run_job(job_id)
+    finally:
+        unfinished.discard(job_id)
+        rest_if_done()
+
+
+def rest_if_done() -> None:
+    # A server that is being stopped leaves the switch on, so that the next one starts and continues the work.
+    if not unfinished and not closing.is_set():
+        switch(awake=False)
+
+
+def switch(awake: bool) -> None:
+    if stay_awake:
+        try:
+            stay_awake(awake)
+        except Exception:  # The work matters more.
+            log.exception("The server could not be told to %s", "stay awake" if awake else "rest")
 
 
 def queue_waiting_jobs() -> None:

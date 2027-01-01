@@ -16,6 +16,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         bucket.check()
     update_tables()
     pipeline.queue_waiting_jobs()
+    pipeline.rest_if_done()
     yield
     pipeline.shut_down()
 

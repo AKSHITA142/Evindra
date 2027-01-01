@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app import bucket
+from app import bucket, pipeline
 from app.config import settings
 from test_pipeline import Dataset, connected  # noqa: F401  (connected is a fixture)
 
@@ -131,3 +131,23 @@ def test_missing_settings_are_named(monkeypatch: pytest.MonkeyPatch):
     with pytest.raises(RuntimeError, match="AWS_ENDPOINT_URL_S3") as error:
         bucket.check()
     assert "AWS_REGION" not in str(error.value)
+
+
+def test_the_server_rests_only_when_all_work_is_done(dataset: Dataset, monkeypatch: pytest.MonkeyPatch):
+    told: list[bool] = []
+    monkeypatch.setattr(pipeline, "stay_awake", told.append)
+    monkeypatch.setattr(pipeline, "run_job", lambda _: None)
+    pipeline.queue_job("first")
+    pipeline.queue_job("second")
+    dataset.waiting.pop(0)()
+    assert told == [True]
+    dataset.waiting.pop(0)()
+    assert told == [True, True, False]
+
+    def no_answer(_: bool) -> None:
+        raise ConnectionError
+
+    monkeypatch.setattr(pipeline, "stay_awake", no_answer)
+    pipeline.queue_job("third")
+    dataset.waiting.pop(0)()  # The work goes on.
+    assert not pipeline.unfinished
