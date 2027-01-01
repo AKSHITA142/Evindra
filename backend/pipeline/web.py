@@ -824,6 +824,8 @@ def step(folder, say, tell):
     """Do the work up to the next question. Returns how this run ended."""
     job = json.loads((folder / "input.json").read_text(encoding="utf-8"))
     saved, given = folder / "state.pkl", folder / "answer.json"
+    if not saved.exists() and (folder / "results.json").exists():  # Stopped just after the last step.
+        return "done"
     if saved.exists():
         state = pickle.loads(saved.read_bytes())
         question = state["question"]

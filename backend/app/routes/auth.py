@@ -17,7 +17,7 @@ from ..security import (
     hash_password,
     start_session,
 )
-from ..storage import delete_user_files
+from ..storage import delete_kept_files, delete_user_files
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 Db = Annotated[Session, Depends(get_db)]
@@ -76,6 +76,7 @@ def delete_account(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This password is incorrect.")
     user_id = user.id
     job_ids = db.scalars(select(Job.id).where(Job.owner_id == user_id)).all()
+    delete_kept_files(user_id)  # First. If it fails, the account is still there to try again.
     # SQLite doesn't remove these by itself.
     db.execute(delete(Job).where(Job.owner_id == user_id))
     db.execute(delete(LoginSession).where(LoginSession.user_id == user_id))

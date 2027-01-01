@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import pipeline
+from . import bucket, pipeline
 from .config import settings
 from .database import update_tables
 from .routes import auth, jobs
@@ -12,6 +12,8 @@ from .schemas import ConfigResponse
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if bucket.is_used():
+        bucket.check()
     update_tables()
     pipeline.queue_waiting_jobs()
     yield

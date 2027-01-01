@@ -24,7 +24,18 @@ from ..schemas import (
     QuestionResponse,
 )
 from ..security import CurrentUser
-from ..storage import delete_files, output_dir, upload_path, work_dir
+from ..storage import (
+    delete_files,
+    delete_kept_files,
+    delete_local_files,
+    keep_answer,
+    keep_upload,
+    load_progress,
+    load_upload,
+    output_dir,
+    upload_path,
+    work_dir,
+)
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 Db = Annotated[Session, Depends(get_db)]
@@ -102,10 +113,11 @@ def save_upload(file: UploadFile, user: User, db: Session) -> Job:
         job.delimiter = info.delimiter
         job.row_count = info.row_count
         job.columns = info.columns
+        keep_upload(job)
         db.add(job)
         db.commit()
     except BadCsv as error:
-        delete_files(job)
+        delete_local_files(job)
         raise invalid("file", str(error)) from None
     except Exception:
         delete_files(job)
@@ -126,6 +138,7 @@ def get_job(job: OwnJob) -> JobResponse:
 
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_job(job: OwnJob, db: Db) -> None:
+    delete_kept_files(job.owner_id, job.id)  # First. If it fails, the job is still there to try again.
     db.delete(job)
     db.commit()
     pipeline.stop(job.id)
@@ -134,7 +147,7 @@ def delete_job(job: OwnJob, db: Db) -> None:
 
 @router.get("/{job_id}/preview")
 def preview(job: OwnJob) -> PreviewResponse:
-    rows = read_preview(upload_path(job), job.encoding, job.delimiter, PREVIEW_ROWS)
+    rows = read_preview(load_upload(job), job.encoding, job.delimiter, PREVIEW_ROWS)
     return PreviewResponse(columns=job.columns, rows=rows)
 
 
@@ -167,7 +180,13 @@ def hand_over(job: Job, db: Session, status_now: JobStatus, answer: dict | None 
     if claimed.rowcount == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This was already answered.")
     if answer is not None:
-        pipeline.write_file(work_dir(job) / "answer.json", answer)
+        try:
+            pipeline.write_file(work_dir(job) / "answer.json", answer)
+            keep_answer(job)
+        except Exception:  # Not saved, so the question is still open.
+            db.execute(update(Job).where(Job.id == job.id).values(status=status_now))
+            db.commit()
+            raise
     pipeline.queue_job(job.id)
     db.refresh(job)
     return JobResponse.model_validate(job)
@@ -175,6 +194,7 @@ def hand_over(job: Job, db: Session, status_now: JobStatus, answer: dict | None 
 
 @router.get("/{job_id}/question")
 def get_question(job: OwnJob) -> QuestionResponse:
+    load_progress(job)
     question = pipeline.read_file(work_dir(job) / "question.json")
     if job.status != JobStatus.AWAITING_INPUT or question is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "There is no open question.")
@@ -204,6 +224,7 @@ def retry(job: OwnJob, db: Db) -> JobResponse:
 
 @router.get("/{job_id}/results")
 def get_results(job: OwnJob) -> dict:
+    load_progress(job)
     results = pipeline.read_file(work_dir(job) / "results.json")
     if job.status != JobStatus.DONE or results is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "The results are not ready yet.")
@@ -213,11 +234,13 @@ def get_results(job: OwnJob) -> dict:
 @router.get("/{job_id}/logs")
 def get_logs(job: OwnJob, after: Annotated[int, Query(ge=0)] = 0) -> list[dict]:
     """The live log. With `after`, only the lines that come after that many lines."""
+    load_progress(job)
     return pipeline.read_lines(work_dir(job) / "log.jsonl", after)
 
 
 @router.get("/{job_id}/files/{name}")
 def download(name: str, job: OwnJob) -> FileResponse:
+    load_progress(job)
     folder = output_dir(job)
     # Only names that are really in the folder, so a name can't lead anywhere else.
     if job.status != JobStatus.DONE or name not in {path.name for path in folder.iterdir()}:

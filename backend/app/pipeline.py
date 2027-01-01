@@ -23,7 +23,17 @@ from .csv_file import name_columns
 from .database import SessionLocal
 from .models import Job, JobStatus
 from .schemas import Intake
-from .storage import delete_files, output_dir, upload_path, work_dir
+from .storage import (
+    delete_files,
+    drop_progress,
+    has_upload,
+    keep_progress,
+    load_progress,
+    load_upload,
+    output_dir,
+    upload_path,
+    work_dir,
+)
 
 log = logging.getLogger(__name__)
 worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pipeline")
@@ -63,7 +73,7 @@ def queue_waiting_jobs() -> None:
         return
     with SessionLocal() as db:
         for job in db.scalars(select(Job).where(Job.status.in_(WORKING)).order_by(Job.created_at)):
-            if not upload_path(job).exists():  # it was uploaded to another computer
+            if not has_upload(job):  # it was uploaded to another computer
                 continue
             job.status = JobStatus.SUBMITTED
             db.commit()
@@ -137,14 +147,29 @@ def run_job(job_id: str) -> None:
         return
 
     try:
+        load_upload(job)
+        load_progress(job)
         outcome = run_pipeline(job)
+        if not closing.is_set():
+            save_progress(job)
     except Exception:
         log.exception("Job %s failed", job_id)
         outcome = {"status": JobStatus.FAILED, "message": WENT_WRONG}
     if closing.is_set():
         return
     if not change(job_id, **outcome):
-        delete_files(job)  # what the run wrote after the job was deleted
+        try:
+            delete_files(job)  # what the run wrote after the job was deleted
+        except Exception:
+            log.exception("The files of deleted job %s are still there", job_id)
+
+
+def save_progress(job: Job) -> None:
+    try:
+        keep_progress(job)
+    except Exception:
+        drop_progress(job)
+        raise
 
 
 def describe(job: Job) -> dict[str, Any]:
@@ -171,7 +196,7 @@ def run_pipeline(job: Job) -> dict[str, Any]:
     """One run, up to the next question. Returns what to save about the job."""
     folder = work_dir(job)
     write_file(folder / "input.json", describe(job))
-    hidden = ("DATABASE", "TEST_")  # The pipeline has no use for these.
+    hidden = ("DATABASE", "TEST_", "BUCKET", "AWS_")  # The pipeline has no use for these.
     process = subprocess.Popen(
         [sys.executable, "-m", "pipeline.web", str(folder.resolve())],
         cwd=BACKEND_DIR,

@@ -19,6 +19,12 @@ class Settings(BaseSettings):
 
     # Uploaded files and results: storage_dir/{user_id}/{job_id}/
     storage_dir: Path = BACKEND_DIR / "storage"
+    # Online, a private S3 bucket keeps them, because the server's disk doesn't last. Empty locally.
+    bucket_name: str = ""
+    aws_endpoint_url_s3: str = ""
+    aws_region: str = ""
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
     max_upload_mb: int = 200
     max_rows: int = 200_000
 
