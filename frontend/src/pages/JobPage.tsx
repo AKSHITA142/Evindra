@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Loading, OpenQuestion } from '../components/approvals/OpenQuestion'
+import { ConfirmDelete } from '../components/jobs/ConfirmDelete'
 import { LogRow } from '../components/jobs/LogLines'
 import { Navbar } from '../components/layout/Navbar'
 import { ResultsView } from '../components/results/ResultsView'
@@ -9,7 +10,7 @@ import { useLoad } from '../hooks/useLoad'
 import { useLogs } from '../hooks/useLogs'
 import type { ApiError } from '../lib/api'
 import {
-  deleteJob, fileSize, fileUrl, getConfig, getResults, isFinished, plural, retryJob, statusLabel, type Intake, type Job,
+  fileSize, fileUrl, getConfig, getResults, isFinished, plural, retryJob, statusLabel, type Intake, type Job,
 } from '../lib/jobs'
 import { MessagePage } from './MessagePage'
 import { usePageTitle } from '../hooks/usePageTitle'
@@ -216,39 +217,15 @@ function Answers({ intake }: { intake: Intake }) {
 function DeleteButton({ job }: { job: Job }) {
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function remove() {
-    setBusy(true)
-    try {
-      await deleteJob(job.id)
-      navigate('/dashboard', { replace: true })
-    } catch (failure) {
-      setError((failure as ApiError).message)
-      setBusy(false)
-    }
-  }
-
-  if (!asking) {
-    return (
-      <button type="button" onClick={() => setAsking(true)} className="mt-10 cursor-pointer text-muted transition-colors hover:text-problem">
-        Delete this dataset
-      </button>
-    )
-  }
   return (
-    <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
-      <p>Delete the file, your answers and the results? This can't be undone.</p>
-      <button type="button" disabled={busy} onClick={() => void remove()} className="cursor-pointer rounded-[9px] border border-problem px-4 py-1.5 text-problem disabled:cursor-wait disabled:opacity-70">
-        {busy ? 'Deleting…' : 'Delete'}
-      </button>
-      <button type="button" autoFocus onClick={() => setAsking(false)} className="cursor-pointer text-muted hover:text-fg">
-        Keep it
-      </button>
-      <p role="alert" className="text-problem empty:hidden">
-        {error}
-      </p>
+    <div className="mt-10">
+      {asking ? (
+        <ConfirmDelete job={job} onDeleted={() => navigate('/dashboard', { replace: true })} onKeep={() => setAsking(false)} />
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} className="cursor-pointer text-muted transition-colors hover:text-problem">
+          Delete this dataset
+        </button>
+      )}
     </div>
   )
 }

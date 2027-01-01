@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { ConfirmDelete } from '../components/jobs/ConfirmDelete'
 import { Navbar } from '../components/layout/Navbar'
 import { ButtonLink } from '../components/ui/ButtonLink'
 import type { ApiError } from '../lib/api'
@@ -41,39 +42,62 @@ export function DashboardPage() {
             </p>
           </div>
         )}
-        {jobs && jobs.length > 0 && <JobList jobs={jobs} />}
+        {jobs && jobs.length > 0 && <JobList jobs={jobs} onDeleted={() => setJobs(knownJobs())} />}
       </main>
     </>
   )
 }
 
-function JobList({ jobs }: { jobs: Job[] }) {
+function JobList({ jobs, onDeleted }: { jobs: Job[]; onDeleted: () => void }) {
   return (
     <section className="mt-12">
       <h2 className="text-title">Your datasets</h2>
       <ul className="mt-4 overflow-hidden rounded-xl border border-line bg-panel">
         {jobs.map((job) => (
-          <li key={job.id} className="border-line not-last:border-b">
-            <Link
-              to={jobPath(job)}
-              className="grid items-center gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 sm:grid-cols-[1fr_auto_11rem]"
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{job.file_name}</span>
-                <span className="text-sm text-muted">
-                  {plural(job.row_count, 'row')}, {plural(job.columns.length, 'column')}
-                </span>
-              </span>
-              <time dateTime={job.created_at} className="text-sm text-muted">
-                {new Date(job.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-              </time>
-              <span className={`text-sm sm:text-right ${needsUser(job.status) ? 'text-problem' : 'text-soft'}`}>
-                {statusLabel(job.status)}
-              </span>
-            </Link>
-          </li>
+          <JobRow key={job.id} job={job} onDeleted={onDeleted} />
         ))}
       </ul>
     </section>
+  )
+}
+
+function JobRow({ job, onDeleted }: { job: Job; onDeleted: () => void }) {
+  const [asking, setAsking] = useState(false)
+  return (
+    <li className="border-line not-last:border-b">
+      <div className="flex items-stretch">
+        <Link
+          to={jobPath(job)}
+          className="grid min-w-0 flex-1 items-center gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 sm:grid-cols-[1fr_auto_11rem]"
+        >
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{job.file_name}</span>
+            <span className="text-sm text-muted">
+              {plural(job.row_count, 'row')}, {plural(job.columns.length, 'column')}
+            </span>
+          </span>
+          <time dateTime={job.created_at} className="text-sm text-muted">
+            {new Date(job.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+          </time>
+          <span className={`text-sm sm:text-right ${needsUser(job.status) ? 'text-problem' : 'text-soft'}`}>
+            {statusLabel(job.status)}
+          </span>
+        </Link>
+        <button
+          type="button"
+          aria-label={`Delete ${job.file_name}`}
+          aria-expanded={asking}
+          onClick={() => setAsking(!asking)}
+          className="cursor-pointer border-l border-line px-5 text-sm text-muted transition-colors hover:bg-raised/60 hover:text-problem focus-visible:-outline-offset-2"
+        >
+          Delete
+        </button>
+      </div>
+      {asking && (
+        <div className="border-t border-line bg-raised/40 px-5 py-4">
+          <ConfirmDelete job={job} onDeleted={onDeleted} onKeep={() => setAsking(false)} />
+        </div>
+      )}
+    </li>
   )
 }
