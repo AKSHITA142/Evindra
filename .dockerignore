@@ -1,0 +1,12 @@
+# Only the backend's code goes in. Secrets and uploads never do.
+*
+!backend
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.DS_Store
+**/*.db
+backend/storage
+backend/tests
